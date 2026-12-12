@@ -33,6 +33,7 @@ systemctl --user enable --now minager-agent
 ```
 
 - Chaque serveur tourne dans un conteneur `minager-<id>` (image `eclipse-temurin:<java>-jre` choisie selon la version MC), données montées sur `/data`.
+- Le dossier des serveurs doit être sur un système de fichiers acceptant les FIFO (ext4, xfs, btrfs… pas exFAT/FAT) : la console passe par `<serveur>/.minager-console`.
 - Le port du serveur est publié sur `MINAGER_BIND_ADDR` uniquement (défaut `127.0.0.1`) : les serveurs sont en `online-mode=false`, seul Velocity doit être exposé.
 - Limite mémoire du conteneur = heap + max(1 Go, 30 %).
 - Les conteneurs survivent à un redémarrage de l'agent ; l'agent se raccroche à leur console.

@@ -3,7 +3,7 @@
 ## Prérequis
 
 - Go ≥ 1.25, Node ≥ 22.17 (npm), Java 21+ (pour le runtime `process`).
-- Podman n'est **pas** nécessaire en développement : l'agent a un runtime `process` qui lance `java` directement.
+- Podman est facultatif : l'agent a un runtime `process` qui lance `java` directement. Pour tester le vrai runtime : `systemctl --user enable --now podman.socket` puis `--runtime podman` (défaut) et `make test-podman`.
 - PostgreSQL non plus : `make devdb` lance un PostgreSQL embarqué (binaires téléchargés dans `~/.cache/minager-devdb`).
 
 ## Lancer la pile complète en local
@@ -36,6 +36,7 @@ Mot de passe perdu : `MINAGER_DATABASE_URL=… MINAGER_NEW_PASSWORD=… ./bin/mi
 |---|---|
 | `make test` | tests unitaires Go (`-race`) ; le test d'intégration du panel est ignoré |
 | `make test-integration` | tout, y compris `panel/internal/api` sur PostgreSQL (`make devdb` lancé) |
+| `make test-podman` | console du runtime Podman sur un vrai Podman rootless (image alpine) |
 | `make web-check` | `svelte-check` (types TS/Svelte) |
 | `make check` | vet + tests + web-check |
 
@@ -62,5 +63,7 @@ Flux : l'agent ouvre une connexion WebSocket **sortante** vers `https://panel:84
 
 - Le dépôt peut vivre sur exFAT (pas de liens symboliques) : `web/.npmrc` contient `bin-links=false` et les scripts npm appellent `node node_modules/…` directement. Ne pas les remplacer par `vite`/`svelte-kit` nus.
 - SvelteKit 3 : configuration dans `vite.config.ts` (pas de `svelte.config.js`), alias `#lib/…` déclaré dans `package.json` (`imports`) avec extension explicite (`#lib/api.ts`), `$app/state` (pas `$app/stores`).
+- Console Podman : **pas d'attach HTTP**. Sans TTY, Podman envoie EOF sur l'entrée standard du conteneur dès qu'une session attach se ferme (même `podman attach` en CLI) et la console du serveur meurt. Les commandes passent par le FIFO `<dossier du serveur>/.minager-console`, ouvert en lecture+écriture par le shell du conteneur (`runtime.consoleWrapper`). Le dossier des serveurs doit donc supporter les FIFO (pas exFAT/FAT ; l'agent le vérifie au démarrage).
+- Le conteneur est recréé à chaque démarrage (`Podman.Start` → `Prepare`) : un changement de mémoire/JVM/image s'applique au prochain démarrage.
 - Ajouter une migration = nouveau fichier `panel/internal/store/migrations/00N_nom.sql` ; ne jamais modifier une migration déjà appliquée.
 - `MINAGER_AGENT_URL` est inscrite dans les jetons et dans le certificat serveur : la changer impose de ré-enrôler les agents si le nom d'hôte change.
