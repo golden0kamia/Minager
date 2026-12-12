@@ -6,6 +6,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"net"
 	"net/http"
@@ -22,6 +23,7 @@ import (
 	"github.com/golden0kamia/minager/panel/internal/pki"
 	"github.com/golden0kamia/minager/panel/internal/store"
 	"github.com/golden0kamia/minager/panel/internal/versions"
+	"github.com/golden0kamia/minager/panel/internal/webui"
 )
 
 func env(key, def string) string {
@@ -41,10 +43,19 @@ func splitList(s string) []string {
 	return out
 }
 
+// version est remplacée au build (-ldflags "-X main.version=…").
+var version = "dev"
+
 func main() {
-	if len(os.Args) > 1 && os.Args[1] == "reset-password" {
-		resetPassword(os.Args[2:])
-		return
+	if len(os.Args) > 1 {
+		switch os.Args[1] {
+		case "reset-password":
+			resetPassword(os.Args[2:])
+			return
+		case "version", "--version":
+			fmt.Println("minager-panel", version)
+			return
+		}
 	}
 	host, _ := os.Hostname()
 	var (
@@ -56,7 +67,7 @@ func main() {
 		agentURL    = flag.String("agent-url", env("MINAGER_AGENT_URL", "https://"+host+":8443"), "URL du point d'entrée agents vue des agents (MINAGER_AGENT_URL)")
 		agentSANs   = flag.String("agent-sans", os.Getenv("MINAGER_AGENT_SANS"), "noms/IP supplémentaires du certificat agents, séparés par des virgules (MINAGER_AGENT_SANS)")
 		dataDir     = flag.String("data-dir", env("MINAGER_DATA_DIR", "./data"), "répertoire de la CA interne (MINAGER_DATA_DIR)")
-		webDir      = flag.String("web-dir", os.Getenv("MINAGER_WEB_DIR"), "build du front à servir (MINAGER_WEB_DIR), vide = API seule")
+		webDir      = flag.String("web-dir", os.Getenv("MINAGER_WEB_DIR"), "build du front à servir (MINAGER_WEB_DIR) ; vide = front intégré au binaire s'il existe, sinon API seule")
 		secure      = flag.Bool("secure-cookies", os.Getenv("MINAGER_SECURE_COOKIES") == "true", "cookies Secure, à activer derrière HTTPS (MINAGER_SECURE_COOKIES=true)")
 		origins     = flag.String("allowed-origins", os.Getenv("MINAGER_ALLOWED_ORIGINS"), "origines navigateur supplémentaires, ex. http://localhost:5173 (MINAGER_ALLOWED_ORIGINS)")
 	)
@@ -96,13 +107,21 @@ func main() {
 		fatal(log, err)
 	}
 
+	var webFS fs.FS
+	webSrc := "aucun (API seule)"
+	if *webDir != "" {
+		webFS, webSrc = os.DirFS(*webDir), *webDir
+	} else if embedded := webui.FS(); embedded != nil {
+		webFS, webSrc = embedded, "intégré"
+	}
+
 	h := hub.New(st, log)
 	if err := h.Load(ctx); err != nil {
 		fatal(log, err)
 	}
 	a := &api.API{
 		Store: st, Hub: h, CA: ca, Versions: versions.New(), Log: log,
-		Cfg: api.Config{AgentURL: strings.TrimRight(*agentURL, "/"), SecureCookies: *secure, WebDir: *webDir, AllowedOrigins: splitList(*origins)},
+		Cfg: api.Config{AgentURL: strings.TrimRight(*agentURL, "/"), SecureCookies: *secure, Web: webFS, AllowedOrigins: splitList(*origins)},
 	}
 
 	base := func(net.Listener) context.Context { return ctx }
@@ -111,7 +130,7 @@ func main() {
 
 	errc := make(chan error, 2)
 	go func() {
-		log.Info("écoute navigateur", "addr", *listen, "tls", *tlsCert != "", "web_dir", *webDir)
+		log.Info("écoute navigateur", "addr", *listen, "tls", *tlsCert != "", "front", webSrc, "version", version)
 		if *tlsCert != "" {
 			errc <- web.ListenAndServeTLS(*tlsCert, *tlsKey)
 		} else {

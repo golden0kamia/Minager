@@ -126,16 +126,16 @@ type ServerStatus struct {
 
 // ServerStats : métriques conteneur (toutes les 5 s quand le serveur tourne).
 type ServerStats struct {
-	ID          string  `json:"id"`
-	CPUPercent  float64 `json:"cpu_percent"`
-	MemUsedMB   float64 `json:"mem_used_mb"`
-	MemLimitMB  float64 `json:"mem_limit_mb"`
-	NetRxBytes  uint64  `json:"net_rx_bytes"`
-	NetTxBytes  uint64  `json:"net_tx_bytes"`
-	DiskUsedMB  float64 `json:"disk_used_mb"`
-	Players     int     `json:"players"`
-	PlayersMax  int     `json:"players_max"`
-	PlayersKnown bool   `json:"players_known"`
+	ID           string  `json:"id"`
+	CPUPercent   float64 `json:"cpu_percent"`
+	MemUsedMB    float64 `json:"mem_used_mb"`
+	MemLimitMB   float64 `json:"mem_limit_mb"`
+	NetRxBytes   uint64  `json:"net_rx_bytes"`
+	NetTxBytes   uint64  `json:"net_tx_bytes"`
+	DiskUsedMB   float64 `json:"disk_used_mb"`
+	Players      int     `json:"players"`
+	PlayersMax   int     `json:"players_max"`
+	PlayersKnown bool    `json:"players_known"`
 }
 
 // HostStats : ressources de la machine de l'agent.

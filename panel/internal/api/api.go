@@ -8,12 +8,12 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"log/slog"
 	"net"
 	"net/http"
 	"net/url"
-	"os"
-	"path/filepath"
+	"path"
 	"strings"
 	"sync"
 	"time"
@@ -35,7 +35,7 @@ const (
 type Config struct {
 	AgentURL       string   // URL publique du point d'entrée agents (dans les jetons)
 	SecureCookies  bool     // cookie Secure (panel servi en HTTPS)
-	WebDir         string   // build statique du front (vide = API seule)
+	Web            fs.FS    // build statique du front (nil = API seule)
 	AllowedOrigins []string // origines supplémentaires (ex. serveur de dev Vite)
 }
 
@@ -150,8 +150,8 @@ func (a *API) Handler() http.Handler {
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "route inconnue"})
 	})
-	if a.Cfg.WebDir != "" {
-		mux.Handle("/", spaHandler(a.Cfg.WebDir))
+	if a.Cfg.Web != nil {
+		mux.Handle("/", spaHandler(a.Cfg.Web))
 	}
 	return securityHeaders(a.session(mux))
 }
@@ -167,23 +167,27 @@ func securityHeaders(h http.Handler) http.Handler {
 }
 
 // spaHandler sert le build SvelteKit (adapter-static) avec repli sur index.html.
-func spaHandler(dir string) http.Handler {
-	fs := http.FileServer(http.Dir(dir))
+func spaHandler(root fs.FS) http.Handler {
+	files := http.FileServerFS(root)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		p := filepath.Join(dir, filepath.Clean("/"+r.URL.Path))
-		if st, err := os.Stat(p); err != nil || st.IsDir() && !fileExists(filepath.Join(p, "index.html")) {
-			http.ServeFile(w, r, filepath.Join(dir, "index.html"))
+		name := strings.TrimPrefix(path.Clean("/"+r.URL.Path), "/")
+		if name == "" {
+			name = "."
+		}
+		st, err := fs.Stat(root, name)
+		if err != nil || st.IsDir() && !fsExists(root, path.Join(name, "index.html")) {
+			http.ServeFileFS(w, r, root, "index.html")
 			return
 		}
 		if strings.HasPrefix(r.URL.Path, "/_app/immutable/") {
 			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 		}
-		fs.ServeHTTP(w, r)
+		files.ServeHTTP(w, r)
 	})
 }
 
-func fileExists(p string) bool {
-	_, err := os.Stat(p)
+func fsExists(root fs.FS, name string) bool {
+	_, err := fs.Stat(root, name)
 	return err == nil
 }
 

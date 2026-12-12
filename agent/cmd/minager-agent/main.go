@@ -49,6 +49,7 @@ func usage() {
 	fmt.Fprintf(os.Stderr, `Usage :
   minager-agent enroll --token <jeton> [--data-dir DIR]
   minager-agent run [options]   (minager-agent run -h pour la liste)
+  minager-agent version
 `)
 	os.Exit(2)
 }
@@ -59,6 +60,8 @@ func main() {
 	}
 	log := slog.New(slog.NewTextHandler(os.Stderr, nil))
 	switch os.Args[1] {
+	case "version", "--version":
+		fmt.Println("minager-agent", link.Version)
 	case "enroll":
 		fs := flag.NewFlagSet("enroll", flag.ExitOnError)
 		token := fs.String("token", os.Getenv("MINAGER_ENROLL_TOKEN"), "jeton d'enrôlement (MINAGER_ENROLL_TOKEN)")

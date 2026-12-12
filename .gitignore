@@ -2,3 +2,5 @@
 /data/
 *.part
 .tmp-*/
+/dist/
+/panel/internal/webui/dist/
