@@ -2,7 +2,7 @@
 
 Interface web de gestion de serveurs Minecraft (Paper / Purpur / Fabric) répartis sur plusieurs machines, derrière un proxy Velocity.
 
-Cahier des charges : [docs/SPEC.md](docs/SPEC.md) · développement : [docs/DEV.md](docs/DEV.md) · déploiement : [docs/DEPLOY.md](docs/DEPLOY.md)
+Cahier des charges : [docs/SPEC.md](docs/SPEC.md) · installation : [docs/INSTALL.md](docs/INSTALL.md) · développement : [docs/DEV.md](docs/DEV.md)
 
 ## État
 
@@ -16,6 +16,17 @@ Jalon 1 (MVP) livré :
 - comptes et rôles (administrateur, modérateur, lecture seule), sessions cookie HttpOnly, CSRF, argon2id.
 
 À venir (jalons 2 à 6) : plugin compagnon (TPS/MSPT), historique TimescaleDB, Velocity, paramètres / fichiers / plugins / joueurs, sauvegardes, redémarrage automatique, alertes.
+
+## Installation
+
+Sur la machine centrale (Linux, Podman ≥ 4.4) :
+
+```bash
+curl -fsSL https://github.com/golden0kamia/Minager/releases/latest/download/install-panel.sh \
+  | sudo sh -s -- --agent-url https://panel.mon-reseau.lan:8443
+```
+
+Puis, pour chaque machine Minecraft, la commande d'installation de l'agent est affichée dans le panel (**Machines → Ajouter une machine**). Détails, options, mise à jour et désinstallation : [docs/INSTALL.md](docs/INSTALL.md).
 
 ## Structure
 

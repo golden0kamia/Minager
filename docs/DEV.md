@@ -2,7 +2,7 @@
 
 ## Prérequis
 
-- Go ≥ 1.25, Node ≥ 22.17 (npm), Java 21+ (pour le runtime `process`).
+- Go ≥ 1.26, Node ≥ 22.17 (npm), Java 21+ (pour le runtime `process`).
 - Podman est facultatif : l'agent a un runtime `process` qui lance `java` directement. Pour tester le vrai runtime : `systemctl --user enable --now podman.socket` puis `--runtime podman` (défaut) et `make test-podman`.
 - PostgreSQL non plus : `make devdb` lance un PostgreSQL embarqué (binaires téléchargés dans `~/.cache/minager-devdb`).
 
