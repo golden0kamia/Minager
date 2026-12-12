@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	goruntime "runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -614,7 +615,7 @@ func (m *Manager) check(ctx context.Context, s *server) {
 	}
 	out := protocol.ServerStats{
 		ID:           s.spec.ID,
-		CPUPercent:   rs.CPUPercent,
+		CPUPercent:   hostCPUPercent(rs.CPUPercent, goruntime.NumCPU()),
 		MemUsedMB:    float64(rs.MemUsed) / 1048576,
 		MemLimitMB:   limit,
 		NetRxBytes:   rs.NetRx,
@@ -681,4 +682,21 @@ func dirSizeMB(dir string) float64 {
 func fileExists(p string) bool {
 	_, err := os.Stat(p)
 	return err == nil
+}
+
+// hostCPUPercent ramène un pourcentage « par cœur » (Podman, /proc : 100 % =
+// un cœur saturé) à un pourcentage de la machine entière, borné à 0–100, comme
+// le CPU de l'hôte.
+func hostCPUPercent(perCore float64, ncpu int) float64 {
+	if ncpu < 1 {
+		ncpu = 1
+	}
+	v := perCore / float64(ncpu)
+	switch {
+	case v < 0:
+		return 0
+	case v > 100:
+		return 100
+	}
+	return v
 }

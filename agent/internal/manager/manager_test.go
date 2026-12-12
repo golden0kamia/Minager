@@ -284,3 +284,23 @@ func TestInstallBadChecksum(t *testing.T) {
 		t.Fatal("démarrage sans jar accepté")
 	}
 }
+
+func TestHostCPUPercent(t *testing.T) {
+	cases := []struct {
+		perCore float64
+		ncpu    int
+		want    float64
+	}{
+		{250, 8, 31.25}, // 2,5 cœurs sur 8
+		{800, 8, 100},
+		{900, 8, 100}, // bruit de mesure : borné
+		{50, 1, 50},
+		{-1, 4, 0},
+		{40, 0, 40},
+	}
+	for _, c := range cases {
+		if got := hostCPUPercent(c.perCore, c.ncpu); got != c.want {
+			t.Errorf("hostCPUPercent(%v, %d) = %v, attendu %v", c.perCore, c.ncpu, got, c.want)
+		}
+	}
+}
