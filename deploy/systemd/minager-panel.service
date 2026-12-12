@@ -1,0 +1,27 @@
+# Panel sans conteneur (binaire de release, PostgreSQL déjà installé).
+#   install -m755 minager-panel /usr/local/bin/
+#   useradd --system --home /var/lib/minager --create-home minager
+#   install -Dm600 panel.env.example /etc/minager/panel.env   # à compléter
+#   install -m644 minager-panel.service /etc/systemd/system/
+#   systemctl enable --now minager-panel
+[Unit]
+Description=Minager — panel
+Wants=network-online.target
+After=network-online.target postgresql.service
+
+[Service]
+Type=simple
+User=minager
+EnvironmentFile=/etc/minager/panel.env
+Environment=MINAGER_DATA_DIR=/var/lib/minager
+ExecStart=/usr/local/bin/minager-panel
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/minager
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

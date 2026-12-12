@@ -1,11 +1,11 @@
 # Minager — commandes de développement.
-# Prérequis : Go ≥ 1.25, Node ≥ 22.17 (npm). Voir docs/DEV.md.
+# Prérequis : Go ≥ 1.26, Node ≥ 22.17 (npm). Voir docs/DEV.md.
 
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 LDFLAGS := -s -w -X github.com/golden0kamia/minager/agent/internal/link.Version=$(VERSION)
 TEST_DB ?= postgres://minager:minager@localhost:5433/minager?sslmode=disable
 
-.PHONY: all build panel agent web web-deps web-check test test-integration test-podman vet check devdb clean
+.PHONY: all build panel agent web web-deps web-check test test-integration test-podman vet check devdb release clean
 
 all: build web
 
@@ -47,5 +47,9 @@ check: vet test web-check
 devdb:
 	cd tools/devdb && go run .
 
+# Artefacts de release dans dist/ (binaires linux amd64/arm64 + installeurs).
+release:
+	scripts/release.sh $(VERSION)
+
 clean:
-	rm -rf bin web/build web/.svelte-kit
+	rm -rf bin dist web/build web/.svelte-kit panel/internal/webui/dist
