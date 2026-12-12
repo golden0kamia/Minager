@@ -1,0 +1,26 @@
+# Image du panel (API + front statique). Contexte de build : racine du dépôt.
+#   podman build -f deploy/Containerfile.panel -t localhost/minager-panel:latest .
+
+FROM docker.io/library/node:24-alpine AS web
+WORKDIR /src/web
+COPY web/package.json web/package-lock.json web/.npmrc ./
+RUN npm ci
+COPY web/ ./
+RUN npm run build
+
+FROM docker.io/library/golang:1.25-alpine AS go
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN go mod download
+COPY internal/ internal/
+COPY panel/ panel/
+RUN CGO_ENABLED=0 go build -trimpath -ldflags '-s -w' -o /minager-panel ./panel/cmd/minager-panel
+
+FROM gcr.io/distroless/static-debian12:nonroot
+COPY --from=go /minager-panel /usr/local/bin/minager-panel
+COPY --from=web /src/web/build /srv/web
+ENV MINAGER_WEB_DIR=/srv/web \
+    MINAGER_DATA_DIR=/var/lib/minager
+EXPOSE 8080 8443
+USER nonroot
+ENTRYPOINT ["/usr/local/bin/minager-panel"]

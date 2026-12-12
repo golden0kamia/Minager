@@ -1,0 +1,22 @@
+[Unit]
+Description=Minager — panel
+Requires=minager-db.service
+After=minager-db.service
+
+[Container]
+Image=localhost/minager-panel:latest
+ContainerName=minager-panel
+Network=minager.network
+# Interface web : à placer derrière un reverse proxy HTTPS (ou MINAGER_TLS_CERT/KEY).
+PublishPort=127.0.0.1:8080:8080
+# Point d'entrée mTLS des agents : doit être joignable par les machines.
+PublishPort=8443:8443
+# :U = chown vers l'utilisateur de l'image (nonroot) ; contient la CA interne.
+Volume=minager-panel.volume:/var/lib/minager:U
+EnvironmentFile=/etc/minager/panel.env
+
+[Service]
+Restart=always
+
+[Install]
+WantedBy=multi-user.target default.target

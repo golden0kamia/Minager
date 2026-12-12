@@ -1,0 +1,18 @@
+[Unit]
+Description=Minager — PostgreSQL + TimescaleDB
+
+[Container]
+Image=docker.io/timescale/timescaledb:latest-pg17
+ContainerName=minager-db
+Network=minager.network
+Volume=minager-db.volume:/var/lib/postgresql/data
+# POSTGRES_USER / POSTGRES_PASSWORD / POSTGRES_DB (voir db.env.example)
+EnvironmentFile=/etc/minager/db.env
+HealthCmd=pg_isready -U minager
+HealthInterval=10s
+
+[Service]
+Restart=always
+
+[Install]
+WantedBy=multi-user.target default.target

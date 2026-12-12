@@ -1,0 +1,21 @@
+# Unité systemd utilisateur (Podman rootless) :
+#   install -m755 minager-agent ~/.local/bin/
+#   install -Dm644 minager-agent.service ~/.config/systemd/user/minager-agent.service
+#   systemctl --user enable --now podman.socket
+#   loginctl enable-linger "$USER"
+#   ~/.local/bin/minager-agent enroll --token <jeton>
+#   systemctl --user enable --now minager-agent
+[Unit]
+Description=Minager — agent
+Requires=podman.socket
+After=network-online.target podman.socket
+
+[Service]
+Type=simple
+EnvironmentFile=-%h/.config/minager/agent.env
+ExecStart=%h/.local/bin/minager-agent run
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target
