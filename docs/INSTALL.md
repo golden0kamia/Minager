@@ -64,9 +64,9 @@ podman rm -f $(podman ps -aq --filter label=minager.server)    # conteneurs (don
 rm ~/.local/bin/minager-agent ~/.config/systemd/user/minager-agent.service ~/.config/minager/agent.env
 
 # panel (root)
-sudo systemctl stop minager-panel minager-db
+sudo systemctl stop 'minager*'
 sudo rm /etc/containers/systemd/minager*.container /etc/containers/systemd/minager*.volume /etc/containers/systemd/minager.network
-sudo systemctl daemon-reload
+sudo systemctl daemon-reload && sudo systemctl reset-failed
 sudo podman volume rm minager-db minager-panel                 # efface la base et la CA
 ```
 
