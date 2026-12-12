@@ -66,19 +66,28 @@
 	}
 
 	const liveOf = (a: Agent) => live.agents[a.id] ?? a.live;
+	const installURL = 'https://github.com/golden0kamia/Minager/releases/latest/download/install-agent.sh';
 </script>
 
 <h1>Machines</h1>
 {#if error}<div class="error">{error}</div>{/if}
 
 {#if token}
+	{@const install = `curl -fsSL ${installURL} | sh -s -- --token '${token.token}'`}
 	<div class="notice">
 		<strong>Jeton d'enrôlement pour « {token.name} »</strong> — usage unique, valable {token.hours} h.
-		<p class="small">Sur la machine, avec Podman installé :</p>
-		<pre class="mono small">minager-agent enroll --token {token.token}
-minager-agent run</pre>
+		<p class="small">
+			Sur la machine (Linux avec Podman), en utilisateur normal — installe l'agent, l'enrôle et le démarre (service
+			systemd). Ajouter <code>--bind-addr &lt;IP privée&gt;</code> pour publier les serveurs sur le réseau privé.
+		</p>
+		<pre class="mono small">{install}</pre>
+		<details class="small">
+			<summary>Agent déjà installé</summary>
+			<pre class="mono">minager-agent enroll --token '{token.token}'
+systemctl --user restart minager-agent</pre>
+		</details>
 		<div class="row">
-			<button class="small" onclick={() => copy(`minager-agent enroll --token ${token!.token}`)}>{copied ? 'Copié ✓' : 'Copier la commande'}</button>
+			<button class="small" onclick={() => copy(install)}>{copied ? 'Copié ✓' : 'Copier la commande'}</button>
 			<button class="small" onclick={() => (token = null)}>Fermer</button>
 		</div>
 	</div>
