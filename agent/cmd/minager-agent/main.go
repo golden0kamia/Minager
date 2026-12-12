@@ -104,6 +104,11 @@ func main() {
 		if err != nil {
 			fatal(log, err)
 		}
+		if rt.Name() == "podman" {
+			if err := runtime.CheckServersDir(abs); err != nil {
+				fatal(log, err)
+			}
+		}
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 		defer stop()
 		m := manager.New(rt, *dataDir, abs, log)

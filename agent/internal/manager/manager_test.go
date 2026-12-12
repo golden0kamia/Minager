@@ -49,7 +49,7 @@ func (f *fakeRT) Start(_ context.Context, s protocol.ServerSpec, _ string) error
 	ch <- "[12:00:05 INFO]: Done (4.321s)! For help, type \"help\""
 	return nil
 }
-func (f *fakeRT) SendLine(_ context.Context, id, line string) error {
+func (f *fakeRT) SendLine(_ context.Context, id, _, line string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.sent = append(f.sent, line)

@@ -124,7 +124,7 @@ func (ps *proc) emit(line string) {
 	}
 }
 
-func (p *Process) SendLine(ctx context.Context, id, line string) error {
+func (p *Process) SendLine(ctx context.Context, id, _, line string) error {
 	ps := p.get(id)
 	if ps == nil {
 		return ErrNotFound

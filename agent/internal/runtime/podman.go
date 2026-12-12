@@ -12,8 +12,11 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/golden0kamia/minager/internal/protocol"
@@ -153,15 +156,17 @@ func (p *Podman) Prepare(ctx context.Context, spec protocol.ServerSpec, dir stri
 		return err
 	}
 	_ = p.Remove(ctx, spec.ID)
+	if err := ensureFIFO(filepath.Join(dir, ConsoleFIFO)); err != nil {
+		return err
+	}
 
 	opts := append([]string{"rbind"}, p.mountOpts...)
 	hostIP := p.bindAddr
 	body := map[string]any{
 		"name":     ContainerName(spec.ID),
 		"image":    image,
-		"command":  JavaArgs(spec),
+		"command":  consoleWrapper(JavaArgs(spec)),
 		"work_dir": "/data",
-		"stdin":    true,
 		"terminal": false,
 		"labels": map[string]string{
 			"minager.server": spec.ID,
@@ -191,7 +196,9 @@ func (p *Podman) Start(ctx context.Context, spec protocol.ServerSpec, dir string
 	if err != nil {
 		return err
 	}
-	if !st.Exists {
+	// Conteneur recréé à chaque démarrage : applique la spec courante (mémoire,
+	// JVM, image) ; les données sont dans le bind mount.
+	if !st.Running {
 		if err := p.Prepare(ctx, spec, dir); err != nil {
 			return err
 		}
@@ -251,39 +258,62 @@ func (p *Podman) Stats(ctx context.Context, id string) (Stats, error) {
 	return Stats{CPUPercent: s.CPU, MemUsed: s.MemUsage, MemLimit: s.MemLimit, NetRx: s.NetInput, NetTx: s.NetOutput}, nil
 }
 
-// SendLine écrit une ligne sur l'entrée standard du conteneur via attach.
-func (p *Podman) SendLine(ctx context.Context, id, line string) error {
-	var d net.Dialer
-	conn, err := d.DialContext(ctx, "unix", p.socket)
-	if err != nil {
-		return fmt.Errorf("podman: %w", err)
+// ConsoleFIFO : tube nommé (dans le dossier du serveur) relié à l'entrée
+// standard de Java. L'attach HTTP de Podman est inutilisable sans TTY : la
+// fermeture d'une session attach envoie EOF au conteneur et tue la console.
+const ConsoleFIFO = ".minager-console"
+
+// consoleWrapper : le shell ouvre le FIFO en lecture+écriture (pas de blocage à
+// l'ouverture, jamais d'EOF puisqu'il détient lui-même un écrivain), puis exec
+// Java avec ce descripteur en entrée standard. Java reste PID 1.
+func consoleWrapper(args []string) []string {
+	return append([]string{"sh", "-c", `exec 3<>/data/` + ConsoleFIFO + ` && exec "$@" <&3 3<&-`, "minager"}, args...)
+}
+
+func ensureFIFO(path string) error {
+	if fi, err := os.Lstat(path); err == nil {
+		if fi.Mode()&os.ModeNamedPipe != 0 {
+			return nil
+		}
+		if err := os.Remove(path); err != nil {
+			return err
+		}
 	}
-	defer conn.Close()
-	if dl, ok := ctx.Deadline(); ok {
-		_ = conn.SetDeadline(dl)
-	} else {
-		_ = conn.SetDeadline(time.Now().Add(10 * time.Second))
+	if err := syscall.Mkfifo(path, 0o600); err != nil {
+		return fmt.Errorf("création du FIFO console %s (système de fichiers sans FIFO ?) : %w", path, err)
 	}
-	path := apiPrefix + "/containers/" + ContainerName(id) + "/attach?stream=true&stdin=true&stdout=false&stderr=false"
-	req := "POST " + path + " HTTP/1.1\r\nHost: d\r\nConnection: Upgrade\r\nUpgrade: tcp\r\nContent-Length: 0\r\n\r\n"
-	if _, err := io.WriteString(conn, req); err != nil {
+	return nil
+}
+
+// CheckServersDir vérifie au démarrage que le dossier des serveurs accepte
+// les FIFO (exFAT/FAT/certains montages réseau les refusent).
+func CheckServersDir(dir string) error {
+	if err := os.MkdirAll(dir, 0o750); err != nil {
 		return err
 	}
-	br := bufio.NewReader(conn)
-	resp, err := http.ReadResponse(br, nil)
+	probe := filepath.Join(dir, ".minager-fifo-check")
+	_ = os.Remove(probe)
+	if err := syscall.Mkfifo(probe, 0o600); err != nil {
+		return fmt.Errorf("le dossier des serveurs %s ne supporte pas les FIFO (exFAT/FAT ?), requis pour la console : %w", dir, err)
+	}
+	return os.Remove(probe)
+}
+
+// SendLine écrit une ligne dans le FIFO console (écriture atomique < PIPE_BUF).
+func (p *Podman) SendLine(ctx context.Context, id, dir, line string) error {
+	f, err := os.OpenFile(filepath.Join(dir, ConsoleFIFO), os.O_WRONLY|syscall.O_NONBLOCK, 0)
 	if err != nil {
-		return fmt.Errorf("attach: %w", err)
+		if errors.Is(err, syscall.ENXIO) {
+			return errors.New("console indisponible : le serveur ne tourne pas")
+		}
+		return fmt.Errorf("console : %w", err)
 	}
-	if resp.StatusCode != http.StatusSwitchingProtocols && resp.StatusCode != http.StatusOK {
-		b, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
-		return fmt.Errorf("attach: HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(b)))
+	defer f.Close()
+	if len(line) >= 4096 {
+		return errors.New("commande trop longue")
 	}
-	if _, err := io.WriteString(conn, line+"\n"); err != nil {
-		return fmt.Errorf("attach: %w", err)
-	}
-	// laisse le temps à podman de relayer avant de fermer
-	time.Sleep(150 * time.Millisecond)
-	return nil
+	_, err = f.WriteString(line + "\n")
+	return err
 }
 
 // Follow lit les logs (flux multiplexé stdout/stderr, en-têtes de 8 octets).

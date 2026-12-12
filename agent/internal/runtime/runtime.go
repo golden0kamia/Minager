@@ -37,7 +37,8 @@ type Runtime interface {
 	// Prepare (re)crée l'environnement d'exécution (image + conteneur).
 	Prepare(ctx context.Context, spec protocol.ServerSpec, dir string) error
 	Start(ctx context.Context, spec protocol.ServerSpec, dir string) error
-	SendLine(ctx context.Context, id, line string) error
+	// SendLine écrit une ligne sur la console du serveur (dir = dossier du serveur).
+	SendLine(ctx context.Context, id, dir, line string) error
 	Kill(ctx context.Context, id string) error
 	Remove(ctx context.Context, id string) error
 	State(ctx context.Context, id string) (State, error)

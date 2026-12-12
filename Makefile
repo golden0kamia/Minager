@@ -5,7 +5,7 @@ VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 LDFLAGS := -s -w -X github.com/golden0kamia/minager/agent/internal/link.Version=$(VERSION)
 TEST_DB ?= postgres://minager:minager@localhost:5433/minager?sslmode=disable
 
-.PHONY: all build panel agent web web-deps web-check test test-integration vet check devdb clean
+.PHONY: all build panel agent web web-deps web-check test test-integration test-podman vet check devdb clean
 
 all: build web
 
@@ -36,6 +36,10 @@ test:
 # Tests complets avec PostgreSQL (lancer `make devdb` dans un autre terminal).
 test-integration:
 	MINAGER_TEST_DATABASE_URL='$(TEST_DB)' go test -race -count=1 ./...
+
+# Runtime Podman réel (rootless) : `systemctl --user enable --now podman.socket`.
+test-podman:
+	MINAGER_TEST_PODMAN=1 go test -count=1 -v -run Podman ./agent/internal/runtime/
 
 check: vet test web-check
 

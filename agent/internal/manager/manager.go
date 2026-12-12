@@ -426,7 +426,7 @@ func (m *Manager) stop(s *server) error {
 		return nil
 	}
 	m.setStatus(s, protocol.StatusStopping, "")
-	if err := m.rt.SendLine(ctx, s.spec.ID, "stop"); err != nil {
+	if err := m.rt.SendLine(ctx, s.spec.ID, s.dir, "stop"); err != nil {
 		m.log.Warn("envoi de stop", "server", s.spec.ID, "err", err)
 	}
 	deadline := time.Now().Add(stopTimeout)
@@ -535,7 +535,7 @@ func (m *Manager) Command(id, cmd string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	m.consoleLine(s, "> "+cmd)
-	return m.rt.SendLine(ctx, id, cmd)
+	return m.rt.SendLine(ctx, id, s.dir, cmd)
 }
 
 // Tail renvoie l'historique de console.
