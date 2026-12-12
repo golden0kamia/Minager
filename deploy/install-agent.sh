@@ -1,8 +1,11 @@
 #!/bin/sh
 # Installe ou met à jour l'agent Minager sur une machine Minecraft.
 #
-#   curl -fsSL https://github.com/golden0kamia/Minager/releases/latest/download/install-agent.sh \
-#     | sh -s -- --token 'mgr1.…' --bind-addr 10.0.0.10
+#   sh install-agent.sh --token 'mgr1.…' --bind-addr 10.0.0.10
+#
+# Lancé depuis le dossier des fichiers de la release (install-agent.sh,
+# minager-agent_linux_<arch>.tar.gz, SHA256SUMS), le script les utilise ;
+# sinon il les télécharge depuis GitHub (dépôt public uniquement).
 #
 # Sans root : Podman rootless + unité systemd utilisateur (recommandé).
 # En root   : Podman système + unité systemd système.
@@ -51,11 +54,11 @@ for c in tar sha256sum systemctl; do
 	command -v "$c" >/dev/null 2>&1 || die "commande requise absente : $c"
 done
 if command -v curl >/dev/null 2>&1; then
-	fetch() { curl -fsSL --retry 3 -o "$2" "$1"; }
+	download() { curl -fsSL --retry 3 -o "$2" "$1"; }
 elif command -v wget >/dev/null 2>&1; then
-	fetch() { wget -q -O "$2" "$1"; }
+	download() { wget -q -O "$2" "$1"; }
 else
-	die "curl ou wget requis"
+	download() { die "curl ou wget requis pour télécharger $1"; }
 fi
 command -v podman >/dev/null 2>&1 || die "Podman n'est pas installé (Debian/Ubuntu : apt install podman ; Fedora/RHEL : dnf install podman)"
 
@@ -78,7 +81,12 @@ else
 	sysctl_ show-environment >/dev/null 2>&1 || die "systemd utilisateur indisponible (session sans systemd ? essayer « sudo machinectl shell $(id -un)@ »)"
 fi
 
-if [ -n "${MINAGER_RELEASE_URL:-}" ]; then
+NAME=minager-agent_linux_$ARCH
+SELF_DIR=""
+case "$0" in */*) [ -f "$0" ] && SELF_DIR=$(cd "$(dirname "$0")" && pwd) ;; *) [ -f "$0" ] && SELF_DIR=$(pwd) ;; esac
+if [ -n "$SELF_DIR" ] && [ -f "$SELF_DIR/$NAME.tar.gz" ] && [ -z "${MINAGER_RELEASE_URL:-}" ]; then
+	BASE=$SELF_DIR
+elif [ -n "${MINAGER_RELEASE_URL:-}" ]; then
 	BASE=${MINAGER_RELEASE_URL%/}
 elif [ "$VERSION" = latest ]; then
 	BASE=$REPO_URL/releases/latest/download
@@ -86,11 +94,17 @@ else
 	BASE=$REPO_URL/releases/download/$VERSION
 fi
 
-# ---------- téléchargement ----------
-NAME=minager-agent_linux_$ARCH
+fetch() { # source destination : fichier local (dossier de la release) ou URL
+	case "$1" in
+	/*) cp "$1" "$2" ;;
+	*) download "$1" "$2" ;;
+	esac
+}
+
+# ---------- récupération ----------
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT INT TERM
-say "téléchargement de $NAME ($VERSION)"
+say "récupération de $NAME depuis $BASE"
 fetch "$BASE/$NAME.tar.gz" "$TMP/$NAME.tar.gz" || die "téléchargement impossible : $BASE/$NAME.tar.gz"
 fetch "$BASE/SHA256SUMS" "$TMP/SHA256SUMS" || die "téléchargement impossible : $BASE/SHA256SUMS"
 (cd "$TMP" && grep " $NAME.tar.gz\$" SHA256SUMS | sha256sum -c --quiet -) || die "somme de contrôle invalide"

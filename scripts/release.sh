@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Construit les artefacts de release dans dist/.
 #   scripts/release.sh v0.1.0          (ou : make release VERSION=v0.1.0)
-# Variables : ARCHES (défaut « amd64 arm64 »), SKIP_WEB=1 pour réutiliser web/build.
+# Variables : ARCHES (défaut « amd64 arm64 »), SKIP_WEB=1 pour réutiliser web/build,
+# IMAGE=0 pour ne pas produire les archives de l'image du panel (requiert podman).
 set -euo pipefail
 
 VERSION=${1:?usage : scripts/release.sh vX.Y.Z}
@@ -42,6 +43,19 @@ for arch in $ARCHES; do
 	tar -C "$stage" --owner=0 --group=0 -czf "$DIST/$(basename "$p").tar.gz" "$(basename "$p")"
 	rm -rf "$stage"
 done
+
+# Image du panel en archive (installation sans registre : podman load).
+# Les étages de build tournent sur l'architecture locale : pas d'émulation.
+if [ "${IMAGE:-1}" = 1 ]; then
+	command -v podman >/dev/null || { echo "podman requis pour l'image (ou IMAGE=0)" >&2; exit 1; }
+	ref=ghcr.io/golden0kamia/minager-panel:${VERSION#v}
+	for arch in $ARCHES; do
+		echo "==> image linux/$arch"
+		podman build -q --platform "linux/$arch" -f deploy/Containerfile.panel --build-arg "VERSION=$VERSION" -t "$ref" . >/dev/null
+		podman save -q "$ref" | gzip -9 > "$DIST/minager-panel-image_linux_$arch.tar.gz"
+	done
+	podman rmi -f "$ref" >/dev/null
+fi
 
 # Installeurs (version figée par défaut sur celle de la release)
 for f in install-agent.sh install-panel.sh; do

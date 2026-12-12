@@ -2,8 +2,11 @@
 # Installe ou met à jour le panel Minager (PostgreSQL/TimescaleDB + panel) avec
 # Podman Quadlet. Requiert Podman ≥ 4.4 et systemd.
 #
-#   curl -fsSL https://github.com/golden0kamia/Minager/releases/latest/download/install-panel.sh \
-#     | sudo sh -s -- --agent-url https://panel.lan:8443
+#   sudo sh install-panel.sh --agent-url https://panel.lan:8443
+#
+# Lancé depuis le dossier des fichiers de la release, le script charge l'image
+# depuis minager-panel-image_linux_<arch>.tar.gz (aucun accès à un registre
+# requis) ; sinon il la tire de ghcr.io (« podman login ghcr.io » si privé).
 #
 # En root : unités système (/etc/containers/systemd). Sans root : unités
 # utilisateur (~/.config/containers/systemd), pratique pour essayer.
@@ -63,8 +66,23 @@ else
 fi
 
 # ---------- image ----------
+case "$(uname -m)" in
+x86_64 | amd64) ARCH=amd64 ;;
+aarch64 | arm64) ARCH=arm64 ;;
+*) die "architecture non supportée : $(uname -m)" ;;
+esac
+SELF_DIR=""
+case "$0" in */*) [ -f "$0" ] && SELF_DIR=$(cd "$(dirname "$0")" && pwd) ;; *) [ -f "$0" ] && SELF_DIR=$(pwd) ;; esac
+ARCHIVE=${SELF_DIR:+$SELF_DIR/minager-panel-image_linux_$ARCH.tar.gz}
 if [ -n "${MINAGER_PANEL_IMAGE:-}" ]; then
 	IMAGE=$MINAGER_PANEL_IMAGE
+elif [ -n "$ARCHIVE" ] && [ -f "$ARCHIVE" ]; then
+	if [ -f "$SELF_DIR/SHA256SUMS" ]; then
+		(cd "$SELF_DIR" && grep " minager-panel-image_linux_$ARCH.tar.gz\$" SHA256SUMS | sha256sum -c --quiet -) || die "somme de contrôle invalide : $ARCHIVE"
+	fi
+	say "chargement de l'image depuis $ARCHIVE"
+	IMAGE=$(podman load -q -i "$ARCHIVE" | sed -n 's/^Loaded image[^:]*: *//p' | head -n1)
+	[ -n "$IMAGE" ] || die "chargement de l'image impossible"
 else
 	if [ "$VERSION" = latest ]; then
 		VERSION=$(curl -fsSLI -o /dev/null -w '%{url_effective}' "https://github.com/$REPO/releases/latest" | sed 's|.*/tag/||')
