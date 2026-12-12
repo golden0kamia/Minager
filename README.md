@@ -19,14 +19,14 @@ Jalon 1 (MVP) livré :
 
 ## Installation
 
-Sur la machine centrale (Linux, Podman ≥ 4.4) :
+Télécharger les fichiers de la [dernière release](https://github.com/golden0kamia/Minager/releases/latest) (`gh release download -R golden0kamia/Minager`), puis, depuis ce dossier :
 
 ```bash
-curl -fsSL https://github.com/golden0kamia/Minager/releases/latest/download/install-panel.sh \
-  | sudo sh -s -- --agent-url https://panel.mon-reseau.lan:8443
+sudo sh install-panel.sh --agent-url https://panel.mon-reseau.lan:8443   # machine centrale
+sh install-agent.sh --token 'mgr1.…'                                     # chaque machine (commande affichée dans le panel)
 ```
 
-Puis, pour chaque machine Minecraft, la commande d'installation de l'agent est affichée dans le panel (**Machines → Ajouter une machine**). Détails, options, mise à jour et désinstallation : [docs/INSTALL.md](docs/INSTALL.md).
+Prérequis : Linux, systemd, Podman ≥ 4.4. Détails, mise à jour et désinstallation : [docs/INSTALL.md](docs/INSTALL.md).
 
 ## Structure
 
