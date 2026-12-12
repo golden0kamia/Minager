@@ -66,19 +66,21 @@
 	}
 
 	const liveOf = (a: Agent) => live.agents[a.id] ?? a.live;
-	const installURL = 'https://github.com/golden0kamia/Minager/releases/latest/download/install-agent.sh';
+	const releasesURL = 'https://github.com/golden0kamia/Minager/releases/latest';
 </script>
 
 <h1>Machines</h1>
 {#if error}<div class="error">{error}</div>{/if}
 
 {#if token}
-	{@const install = `curl -fsSL ${installURL} | sh -s -- --token '${token.token}'`}
+	{@const install = `sh install-agent.sh --token '${token.token}'`}
 	<div class="notice">
 		<strong>Jeton d'enrôlement pour « {token.name} »</strong> — usage unique, valable {token.hours} h.
 		<p class="small">
-			Sur la machine (Linux avec Podman), en utilisateur normal — installe l'agent, l'enrôle et le démarre (service
-			systemd). Ajouter <code>--bind-addr &lt;IP privée&gt;</code> pour publier les serveurs sur le réseau privé.
+			Sur la machine (Linux avec Podman), en utilisateur normal, dans le dossier où se trouvent
+			<code>install-agent.sh</code>, <code>minager-agent_linux_&lt;arch&gt;.tar.gz</code> et <code>SHA256SUMS</code>
+			(<a href={releasesURL} target="_blank" rel="noreferrer">release GitHub</a>) — installe l'agent, l'enrôle et le
+			démarre. Ajouter <code>--bind-addr &lt;IP privée&gt;</code> pour publier les serveurs sur le réseau privé.
 		</p>
 		<pre class="mono small">{install}</pre>
 		<details class="small">
