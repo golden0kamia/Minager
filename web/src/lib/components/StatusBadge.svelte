@@ -3,51 +3,34 @@
 	import type { Status } from '#lib/types.ts';
 
 	let { status, title = '' }: { status: Status; title?: string } = $props();
+
+	// Voyant + libellé : l'état ne repose jamais sur la couleur seule.
+	const led: Record<Status, string> = {
+		running: 'ok',
+		starting: 'mustard blink',
+		stopping: 'mustard blink',
+		installing: 'mustard blink',
+		crashed: 'rec',
+		error: 'rec',
+		stopped: '',
+		unknown: ''
+	};
 </script>
 
-<span class="badge s-{status}" {title}>
-	<span class="dot"></span>{statusLabels[status] ?? status}
+<span class="badge" {title}>
+	<span class="led {led[status] ?? ''}"></span>{statusLabels[status] ?? status}
 </span>
 
 <style>
 	.badge {
 		display: inline-flex;
 		align-items: center;
-		gap: 0.4rem;
-		font-size: 0.8rem;
-		padding: 0.15rem 0.55rem;
-		border-radius: 999px;
-		background: var(--bg-3);
-		border: 1px solid var(--border);
+		gap: 10px;
+		font-family: var(--mono);
+		font-size: 13px;
+		letter-spacing: 0.14em;
+		text-transform: uppercase;
+		color: var(--text-muted);
 		white-space: nowrap;
-	}
-	.dot {
-		width: 8px;
-		height: 8px;
-		border-radius: 50%;
-		background: var(--muted);
-	}
-	.s-running .dot {
-		background: var(--accent);
-		box-shadow: 0 0 6px var(--accent);
-	}
-	.s-starting .dot,
-	.s-stopping .dot,
-	.s-installing .dot {
-		background: var(--yellow);
-		animation: pulse 1s infinite alternate;
-	}
-	.s-crashed .dot,
-	.s-error .dot {
-		background: var(--red);
-	}
-	.s-crashed,
-	.s-error {
-		border-color: #7f1d1d;
-	}
-	@keyframes pulse {
-		to {
-			opacity: 0.3;
-		}
 	}
 </style>

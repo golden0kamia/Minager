@@ -1,5 +1,7 @@
 <script lang="ts">
 	import StatusBadge from './StatusBadge.svelte';
+	import Meter from './Meter.svelte';
+	import Icon from './Icon.svelte';
 	import { fmtMB, fmtPct, typeLabels } from '#lib/format.ts';
 	import { can } from '#lib/auth.svelte.ts';
 	import type { Live, Server } from '#lib/types.ts';
@@ -16,87 +18,138 @@
 	const busy = $derived(['installing', 'starting', 'stopping', 'unknown'].includes(live.status));
 </script>
 
-<article class="card server">
-	<header class="row">
-		<a class="name" href="/servers/{server.id}">{server.name}</a>
-		<span class="spacer"></span>
-		<StatusBadge status={live.status} title={live.message} />
+<article class="tile server">
+	<header>
+		<div class="title">
+			<a class="name" href="/servers/{server.id}">{server.name}</a>
+			<StatusBadge status={live.status} title={live.message} />
+		</div>
+		<div class="value muted">
+			{typeLabels[server.type]} {server.mc_version} · {server.agent_name} · :{server.port}
+		</div>
 	</header>
-	<div class="meta muted small">
-		{typeLabels[server.type]} {server.mc_version} · {server.agent_name} · port {server.port}
+
+	<div class="screen readout">
+		<dl class="stats">
+			<div>
+				<dt class="label">Joueurs</dt>
+				<dd>{s?.players_known ? `${s.players}/${s.players_max}` : '—'}</dd>
+			</div>
+			<div>
+				<dt class="label">TPS</dt>
+				<dd title="Disponible avec le plugin compagnon">—</dd>
+			</div>
+			<div>
+				<dt class="label">RAM</dt>
+				<dd>{fmtMB(server.memory_mb)}</dd>
+			</div>
+		</dl>
+		<Meter label="CPU" value={running ? s?.cpu_percent : 0} readout={running ? fmtPct(s?.cpu_percent) : '—'} />
+		<Meter
+			label="Mémoire"
+			value={running ? memPct : 0}
+			readout={running && s ? `${fmtMB(s.mem_used_mb)} / ${fmtMB(s.mem_limit_mb)}` : '—'}
+		/>
 	</div>
 
-	<dl class="stats">
-		<div>
-			<dt>Joueurs</dt>
-			<dd>{s?.players_known ? `${s.players}/${s.players_max}` : '—'}</dd>
-		</div>
-		<div>
-			<dt>TPS</dt>
-			<dd title="Disponible avec le plugin compagnon">—</dd>
-		</div>
-		<div>
-			<dt>CPU</dt>
-			<dd>{running ? fmtPct(s?.cpu_percent) : '—'}</dd>
-		</div>
-		<div>
-			<dt>RAM</dt>
-			<dd>{running && s ? `${fmtMB(s.mem_used_mb)} / ${fmtMB(s.mem_limit_mb)}` : fmtMB(server.memory_mb)}</dd>
-		</div>
-	</dl>
-	<div class="bar" title="Mémoire"><span style="width: {running ? memPct : 0}%"></span></div>
-
 	{#if live.message && (live.status === 'error' || live.status === 'crashed')}
-		<p class="msg small">{live.message}</p>
+		<p class="alert small"><span class="led rec"></span><span>{live.message}</span></p>
 	{/if}
 
-	{#if can('moderator')}
-		<footer class="row">
+	<footer>
+		{#if can('moderator')}
 			{#if running}
-				<button class="small" disabled={busy && live.status !== 'starting'} onclick={() => onaction(server.id, 'stop')}>■ Arrêter</button>
-				<button class="small" disabled={live.status !== 'running'} onclick={() => onaction(server.id, 'restart')}>↻ Redémarrer</button>
+				<button
+					class="round"
+					aria-label="Arrêter {server.name}"
+					title="Arrêter"
+					disabled={busy && live.status !== 'starting'}
+					onclick={() => onaction(server.id, 'stop')}
+				>
+					<Icon name="stop" />
+				</button>
+				<button
+					class="round"
+					aria-label="Redémarrer {server.name}"
+					title="Redémarrer"
+					disabled={live.status !== 'running'}
+					onclick={() => onaction(server.id, 'restart')}
+				>
+					<Icon name="restart" />
+				</button>
 			{:else}
-				<button class="small primary" disabled={busy} onclick={() => onaction(server.id, 'start')}>▶ Démarrer</button>
+				<button
+					class="round"
+					aria-label="Démarrer {server.name}"
+					title="Démarrer"
+					disabled={busy}
+					onclick={() => onaction(server.id, 'start')}
+				>
+					<Icon name="play" />
+				</button>
 			{/if}
-			<span class="spacer"></span>
-			<a class="small" href="/servers/{server.id}?tab=console">Console →</a>
-		</footer>
-	{/if}
+		{/if}
+		<span class="spacer"></span>
+		<a class="btn compact" href="/servers/{server.id}?tab=console"><Icon name="terminal" size={18} />Console</a>
+	</footer>
 </article>
 
 <style>
 	.server {
 		display: flex;
 		flex-direction: column;
-		gap: 0.6rem;
+		gap: 24px;
+	}
+	header {
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+	}
+	.title {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+		flex-wrap: wrap;
 	}
 	.name {
-		font-weight: 600;
-		font-size: 1.05rem;
+		font-size: 24px;
+		line-height: 1.1;
 		color: var(--text);
+		text-decoration: none;
+	}
+	.name:hover {
+		color: var(--teal-text);
+	}
+	.readout {
+		display: flex;
+		flex-direction: column;
+		gap: 16px;
 	}
 	.stats {
 		display: grid;
-		grid-template-columns: repeat(4, 1fr);
-		gap: 0.5rem;
-		margin: 0.25rem 0 0;
+		grid-template-columns: repeat(3, 1fr);
+		gap: 12px;
+		margin: 0;
 	}
-	dt {
-		font-size: 0.75rem;
-		color: var(--muted);
+	.stats .label {
+		font-size: 11px;
 	}
 	dd {
-		margin: 0;
-		font-weight: 600;
-		font-variant-numeric: tabular-nums;
+		margin: 4px 0 0;
+		font-family: var(--mono);
+		font-size: 20px;
+		line-height: 1.1;
+		color: var(--mustard);
 		white-space: nowrap;
 	}
-	.msg {
-		color: var(--red);
+	.alert {
 		margin: 0;
 	}
 	footer {
+		display: flex;
+		align-items: center;
+		gap: 20px;
 		margin-top: auto;
-		padding-top: 0.25rem;
 	}
 </style>

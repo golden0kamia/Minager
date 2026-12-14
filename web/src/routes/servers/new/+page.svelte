@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
+	import Switch from '#lib/components/Switch.svelte';
+	import Slider from '#lib/components/Slider.svelte';
 	import { get, post, errorMessage } from '#lib/api.ts';
 	import { live } from '#lib/live.svelte.ts';
 	import { can } from '#lib/auth.svelte.ts';
@@ -13,11 +15,14 @@
 	let versionsError = $state('');
 	let loadingVersions = $state(false);
 
+	const memOptions = [1024, 2048, 3072, 4096, 6144, 8192, 10240, 12288, 16384, 24576, 32768];
+
 	let agentId = $state('');
 	let name = $state('');
 	let type = $state<'paper' | 'purpur' | 'fabric'>('paper');
 	let version = $state('');
-	let memory = $state(4096);
+	let memIdx = $state(memOptions.indexOf(4096));
+	const memory = $derived(memOptions[memIdx]);
 	let port = $state(25565);
 	let aikar = $state(true);
 	let eula = $state(false);
@@ -26,7 +31,6 @@
 	let portTouched = false;
 
 	const onlineAgents = $derived(agents.filter((a) => live.agents[a.id]?.online ?? a.live.online));
-	const memOptions = [1024, 2048, 3072, 4096, 6144, 8192, 10240, 12288, 16384, 24576, 32768];
 
 	onMount(async () => {
 		try {
@@ -84,51 +88,58 @@
 	}
 </script>
 
-<h1>Nouveau serveur</h1>
+<div class="page-head">
+	<div>
+		<span class="label">Administration</span>
+		<h1>Nouveau serveur</h1>
+	</div>
+</div>
 
 {#if !can('admin')}
-	<div class="error">Réservé aux administrateurs.</div>
+	<p class="alert"><span class="led rec"></span><span>Réservé aux administrateurs.</span></p>
 {:else}
-	<form class="card form" onsubmit={submit}>
-		{#if error}<div class="error">{error}</div>{/if}
+	<form class="panel form" onsubmit={submit}>
+		{#if error}<p class="alert" role="alert"><span class="led rec"></span><span>{error}</span></p>{/if}
 
-		<div class="field">
-			<label for="name">Nom</label>
-			<input id="name" bind:value={name} maxlength="48" required placeholder="ex. Survie" />
+		<div class="cols two">
+			<div class="field">
+				<label for="name">Nom</label>
+				<input id="name" bind:value={name} maxlength="48" required placeholder="ex. Survie" />
+			</div>
+
+			<div class="field">
+				<label for="agent">Machine</label>
+				{#if agents.length === 0}
+					<p class="muted small">Aucune machine. <a href="/admin/agents">Enrôler une machine</a></p>
+				{:else}
+					<select id="agent" bind:value={agentId} required>
+						{#each agents as a (a.id)}
+							{@const online = live.agents[a.id]?.online ?? a.live.online}
+							<option value={a.id} disabled={!online}>{a.name}{online ? '' : ' (hors ligne)'}</option>
+						{/each}
+					</select>
+				{/if}
+			</div>
 		</div>
 
-		<div class="field">
-			<label for="agent">Machine</label>
-			{#if agents.length === 0}
-				<p class="muted small">Aucune machine. <a href="/admin/agents">Enrôler une machine</a></p>
-			{:else}
-				<select id="agent" bind:value={agentId} required>
-					{#each agents as a (a.id)}
-						{@const online = live.agents[a.id]?.online ?? a.live.online}
-						<option value={a.id} disabled={!online}>{a.name}{online ? '' : ' (hors ligne)'}</option>
-					{/each}
-				</select>
-			{/if}
-		</div>
-
-		<fieldset class="field">
+		<fieldset>
 			<legend>Type</legend>
-			<div class="row types">
+			<div class="choice">
 				{#each Object.entries(typeLabels) as [k, v] (k)}
-					<label class="type" class:sel={type === k}>
+					<label>
 						<input type="radio" name="type" value={k} bind:group={type} />
-						{v}
+						<span class="led"></span>{v}
 					</label>
 				{/each}
 			</div>
 		</fieldset>
 
-		<div class="cols">
+		<div class="cols two">
 			<div class="field">
 				<label for="version">Version Minecraft</label>
 				{#if versionsError}
 					<input id="version" bind:value={version} required placeholder="ex. 1.21.4" />
-					<p class="muted small">Liste indisponible ({versionsError}) — saisir la version.</p>
+					<p class="muted small hint">Liste indisponible ({versionsError}) — saisir la version.</p>
 				{:else}
 					<select id="version" bind:value={version} required disabled={loadingVersions}>
 						{#each versions as v (v)}<option value={v}>{v}</option>{/each}
@@ -136,83 +147,81 @@
 				{/if}
 			</div>
 			<div class="field">
-				<label for="mem">Mémoire (heap Java)</label>
-				<select id="mem" bind:value={memory}>
-					{#each memOptions as m (m)}<option value={m}>{m / 1024} Go</option>{/each}
-				</select>
-			</div>
-			<div class="field">
 				<label for="port">Port interne</label>
-				<input id="port" type="number" min="1024" max="65535" bind:value={port} oninput={() => (portTouched = true)} required />
+				<input
+					id="port"
+					class="mono"
+					type="number"
+					min="1024"
+					max="65535"
+					bind:value={port}
+					oninput={() => (portTouched = true)}
+					required
+				/>
 			</div>
 		</div>
 
 		<div class="field">
-			<label class="check"><input type="checkbox" bind:checked={aikar} /> Flags JVM d'Aikar (recommandé)</label>
-			<label class="check">
-				<input type="checkbox" bind:checked={eula} required />
-				J'accepte l'<a href="https://aka.ms/MinecraftEULA" target="_blank" rel="noreferrer">EULA Minecraft</a>
-			</label>
+			<label for="mem">Mémoire (heap Java)</label>
+			<Slider id="mem" bind:value={memIdx} min={0} max={memOptions.length - 1} display="{memory / 1024} Go" />
 		</div>
 
-		<p class="muted small">
+		<div class="well options">
+			<Switch id="aikar" bind:checked={aikar}>Flags JVM d'Aikar (recommandé)</Switch>
+			<Switch id="eula" bind:checked={eula}>
+				J'accepte l'<a href="https://aka.ms/MinecraftEULA" target="_blank" rel="noreferrer">EULA Minecraft</a>
+			</Switch>
+		</div>
+
+		<p class="muted small notice">
 			Le serveur est créé avec <code>online-mode=false</code> : il doit rester joignable uniquement depuis le réseau
 			privé, derrière Velocity.
 		</p>
 
-		<div class="row">
+		<div class="row actions">
 			<button class="primary" type="submit" disabled={submitting || !agentId || !version || !eula}>
 				{submitting ? 'Création…' : 'Créer le serveur'}
 			</button>
-			<a href="/">Annuler</a>
+			<a class="btn" href="/">Annuler</a>
 		</div>
 	</form>
 {/if}
 
 <style>
+	.page-head .label {
+		margin-bottom: 6px;
+	}
+	.alert {
+		margin: 0 0 24px;
+	}
 	.form {
-		max-width: 720px;
+		max-width: 820px;
 	}
-	fieldset {
-		border: 0;
-		padding: 0;
-		margin: 0 0 1rem;
-	}
-	legend {
-		font-size: 0.85rem;
-		color: var(--muted);
-		margin-bottom: 0.25rem;
-	}
-	.type {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.4rem;
-		margin: 0;
-		padding: 0.45rem 0.9rem;
-		border: 1px solid var(--border);
-		border-radius: 8px;
-		color: var(--text);
-		cursor: pointer;
-		font-size: 0.95rem;
-	}
-	.type.sel {
-		border-color: var(--accent);
-	}
-	.cols {
+	.cols.two {
 		display: grid;
-		grid-template-columns: repeat(3, 1fr);
-		gap: 0 1rem;
+		grid-template-columns: 1fr 1fr;
+		gap: 0 28px;
 	}
-	.check {
+	.hint {
+		margin: 10px 0 0;
+	}
+	.options {
 		display: flex;
-		gap: 0.5rem;
-		align-items: center;
-		color: var(--text);
-		font-size: 0.95rem;
-		margin-bottom: 0.5rem;
+		flex-direction: column;
+		gap: 4px;
+		margin-bottom: 24px;
+	}
+	.options :global(.switch-row:last-child) {
+		margin-bottom: 0;
+	}
+	.notice {
+		margin-bottom: 28px;
+	}
+	.actions {
+		gap: 24px;
 	}
 	@media (max-width: 640px) {
-		.cols {
+		.cols.two {
 			grid-template-columns: 1fr;
 		}
 	}

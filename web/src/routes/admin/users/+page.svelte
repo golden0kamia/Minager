@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import Icon from '#lib/components/Icon.svelte';
 	import { get, post, patch, del, errorMessage } from '#lib/api.ts';
 	import { auth, can, roleLabels } from '#lib/auth.svelte.ts';
 	import { fmtDate } from '#lib/format.ts';
@@ -27,7 +28,8 @@
 		try {
 			await post('/api/users', { username, password, role });
 			info = `Utilisateur « ${username} » créé.`;
-			username = password = '';
+			username = '';
+			password = '';
 			await load();
 		} catch (err) {
 			error = errorMessage(err);
@@ -69,44 +71,86 @@
 	}
 </script>
 
-<h1>Utilisateurs</h1>
-{#if !can('admin')}
-	<div class="error">Réservé aux administrateurs.</div>
-{:else}
-	{#if error}<div class="error">{error}</div>{/if}
-	{#if info}<div class="notice">{info}</div>{/if}
+<div class="page-head">
+	<div>
+		<span class="label">Administration</span>
+		<h1>Utilisateurs</h1>
+	</div>
+</div>
 
-	<form class="card row add" onsubmit={create}>
-		<input bind:value={username} placeholder="Nom d'utilisateur" autocomplete="off" required />
-		<input bind:value={password} type="password" placeholder="Mot de passe (10+ caractères)" autocomplete="new-password" required minlength="10" />
-		<select bind:value={role}>
-			{#each Object.entries(roleLabels) as [k, v] (k)}<option value={k}>{v}</option>{/each}
-		</select>
-		<button class="primary" type="submit">Créer</button>
+{#if !can('admin')}
+	<p class="alert"><span class="led rec"></span><span>Réservé aux administrateurs.</span></p>
+{:else}
+	{#if error}<p class="alert" role="alert"><span class="led rec"></span><span>{error}</span></p>{/if}
+	{#if info}<p class="alert" role="status"><span class="led ok"></span><span>{info}</span></p>{/if}
+
+	<form class="panel add" onsubmit={create}>
+		<div>
+			<label for="nu-name">Nom d'utilisateur</label>
+			<input id="nu-name" bind:value={username} autocomplete="off" required />
+		</div>
+		<div>
+			<label for="nu-pw">Mot de passe (10+ caractères)</label>
+			<input id="nu-pw" bind:value={password} type="password" autocomplete="new-password" required minlength="10" />
+		</div>
+		<div>
+			<label for="nu-role">Rôle</label>
+			<select id="nu-role" bind:value={role}>
+				{#each Object.entries(roleLabels) as [k, v] (k)}<option value={k}>{v}</option>{/each}
+			</select>
+		</div>
+		<button class="primary" type="submit"><Icon name="plus" size={18} />Créer</button>
 	</form>
 
-	<div class="card table-wrap">
-		<table>
-			<thead><tr><th>Utilisateur</th><th>Rôle</th><th class="hide-mobile">Créé le</th><th></th></tr></thead>
-			<tbody>
-				{#each users as u (u.id)}
-					<tr>
-						<td>{u.username}{#if u.id === auth.user?.id} <span class="muted small">(vous)</span>{/if}</td>
-						<td>
-							<select value={u.role} onchange={(e) => setRole(u, e.currentTarget.value as Role)} disabled={u.id === auth.user?.id}>
-								{#each Object.entries(roleLabels) as [k, v] (k)}<option value={k}>{v}</option>{/each}
-							</select>
-						</td>
-						<td class="hide-mobile muted small">{fmtDate(u.created_at)}</td>
-						<td class="actions">
-							<button class="small" onclick={() => resetPassword(u)}>Mot de passe</button>
-							<button class="small danger" onclick={() => remove(u)} disabled={u.id === auth.user?.id}>Supprimer</button>
-						</td>
-					</tr>
-				{/each}
-			</tbody>
-		</table>
-	</div>
+	<section class="panel">
+		<div class="table-wrap">
+			<table>
+				<thead>
+					<tr><th>Utilisateur</th><th>Rôle</th><th class="hide-mobile">Créé le</th><th><span class="sr-only">Actions</span></th></tr>
+				</thead>
+				<tbody>
+					{#each users as u (u.id)}
+						<tr>
+							<td>
+								<span class="uname">{u.username}</span>
+								{#if u.id === auth.user?.id}<span class="value muted"> (vous)</span>{/if}
+							</td>
+							<td>
+								<select
+									value={u.role}
+									aria-label="Rôle de {u.username}"
+									onchange={(e) => setRole(u, e.currentTarget.value as Role)}
+									disabled={u.id === auth.user?.id}
+								>
+									{#each Object.entries(roleLabels) as [k, v] (k)}<option value={k}>{v}</option>{/each}
+								</select>
+							</td>
+							<td class="hide-mobile value muted">{fmtDate(u.created_at)}</td>
+							<td class="actions">
+								<button
+									class="round sm"
+									onclick={() => resetPassword(u)}
+									aria-label="Changer le mot de passe de {u.username}"
+									title="Mot de passe"
+								>
+									<Icon name="key" />
+								</button>
+								<button
+									class="round sm"
+									onclick={() => remove(u)}
+									disabled={u.id === auth.user?.id}
+									aria-label="Supprimer {u.username}"
+									title="Supprimer"
+								>
+									<span class={u.id === auth.user?.id ? '' : 'icon-danger'}><Icon name="trash" /></span>
+								</button>
+							</td>
+						</tr>
+					{/each}
+				</tbody>
+			</table>
+		</div>
+	</section>
 	<p class="muted small">
 		Administrateur : tout. Modérateur : console, démarrage/arrêt, joueurs, lancement de sauvegardes. Lecture seule :
 		consultation.
@@ -114,21 +158,44 @@
 {/if}
 
 <style>
+	.page-head .label {
+		margin-bottom: 6px;
+	}
+	.alert {
+		margin: 0;
+	}
 	.add {
-		margin-bottom: 1rem;
+		display: grid;
+		grid-template-columns: 1fr 1fr minmax(180px, 0.7fr) auto;
+		gap: 24px;
+		align-items: end;
 	}
-	.add input {
-		flex: 1;
-		min-width: 160px;
-	}
-	.add select {
-		width: auto;
+	.add label {
+		white-space: nowrap;
 	}
 	td select {
 		width: auto;
+		min-width: 180px;
+	}
+	.uname {
+		font-size: 17px;
 	}
 	.actions {
 		text-align: right;
 		white-space: nowrap;
+	}
+	.actions button {
+		display: inline-flex;
+	}
+	.actions button + button {
+		margin-left: 16px;
+	}
+	p.muted {
+		margin: 0;
+	}
+	@media (max-width: 980px) {
+		.add {
+			grid-template-columns: 1fr;
+		}
 	}
 </style>

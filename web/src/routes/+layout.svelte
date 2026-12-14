@@ -3,8 +3,10 @@
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
+	import Icon from '#lib/components/Icon.svelte';
 	import { auth, can, roleLabels } from '#lib/auth.svelte.ts';
 	import { live } from '#lib/live.svelte.ts';
+	import { theme } from '#lib/theme.svelte.ts';
 	import { get, post } from '#lib/api.ts';
 	import type { User } from '#lib/types.ts';
 
@@ -12,6 +14,7 @@
 	let menuOpen = $state(false);
 
 	onMount(async () => {
+		theme.init();
 		try {
 			const me = await get<{ user: User; csrf: string }>('/api/auth/me');
 			auth.user = me.user;
@@ -58,28 +61,61 @@
 {#if page.url.pathname === '/login'}
 	{@render children()}
 {:else if auth.ready && auth.user}
-	<nav>
-		<div class="container row navrow">
-			<a class="brand" href="/">
-				<img src="/favicon.svg" alt="" width="24" height="24" />
-				Minager
-			</a>
-			<button class="burger" aria-label="Menu" onclick={() => (menuOpen = !menuOpen)}>☰</button>
-			<div class="links" class:open={menuOpen}>
-				{#each links as l (l.href)}
-					<a href={l.href} class:active={active(l.href)} onclick={() => (menuOpen = false)}>{l.label}</a>
-				{/each}
-				<span class="spacer"></span>
-				<span class="conn small" class:ok={live.connected} title={live.connected ? 'Temps réel connecté' : 'Reconnexion…'}>
-					● {live.connected ? 'Temps réel' : 'Hors ligne'}
+	<div class="container deck-wrap">
+		<header class="panel deck">
+			<a class="brand" href="/" aria-label="Minager — accueil">
+				<span class="logo" aria-hidden="true">
+					<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 18V6l7 6 7-6v12" /></svg>
 				</span>
-				<a href="/account" class="small user" onclick={() => (menuOpen = false)}>
-					{auth.user.username} <span class="muted">({roleLabels[auth.user.role]})</span>
+				<span class="brand-text">
+					<span class="brand-name">Minager</span>
+					<span class="stripes" aria-hidden="true"><span></span><span></span><span></span></span>
+				</span>
+			</a>
+
+			<nav class="links" class:open={menuOpen} id="main-nav" aria-label="Navigation principale">
+				{#each links as l (l.href)}
+					<a
+						href={l.href}
+						class="btn compact"
+						aria-current={active(l.href) ? 'page' : undefined}
+						onclick={() => (menuOpen = false)}>{l.label}</a
+					>
+				{/each}
+			</nav>
+
+			<div class="tools">
+				<span class="conn" title={live.connected ? 'Temps réel connecté' : 'Reconnexion…'}>
+					<span class="led {live.connected ? 'ok' : 'rec blink'}"></span>
+					<span class="label">{live.connected ? 'Temps réel' : 'Hors ligne'}</span>
+				</span>
+				<a href="/account" class="btn compact user" aria-current={page.url.pathname === '/account' ? 'page' : undefined}>
+					<Icon name="user" size={18} />
+					<span class="user-text">{auth.user.username}<span class="value muted">{roleLabels[auth.user.role]}</span></span>
 				</a>
-				<button class="small" onclick={logout}>Déconnexion</button>
+				<button
+					class="round sm"
+					onclick={() => theme.toggle()}
+					aria-label={theme.mode === 'dark' ? 'Passer au thème clair' : 'Passer au thème sombre'}
+					title={theme.mode === 'dark' ? 'Thème clair' : 'Thème sombre'}
+				>
+					<Icon name={theme.mode === 'dark' ? 'sun' : 'moon'} />
+				</button>
+				<button class="round sm" onclick={logout} aria-label="Déconnexion" title="Déconnexion">
+					<Icon name="logout" />
+				</button>
+				<button
+					class="round sm burger"
+					aria-label="Menu"
+					aria-expanded={menuOpen}
+					aria-controls="main-nav"
+					onclick={() => (menuOpen = !menuOpen)}
+				>
+					<Icon name={menuOpen ? 'x' : 'menu'} />
+				</button>
 			</div>
-		</div>
-	</nav>
+		</header>
+	</div>
 	<main class="container">
 		{@render children()}
 	</main>
@@ -88,74 +124,129 @@
 {/if}
 
 <style>
-	nav {
-		background: var(--bg-2);
-		border-bottom: 1px solid var(--border);
-		position: sticky;
-		top: 0;
-		z-index: 10;
+	.deck-wrap {
+		padding-bottom: 0;
 	}
-	.navrow {
-		padding-top: 0.6rem;
-		padding-bottom: 0.6rem;
+	.deck {
+		display: flex;
+		align-items: center;
+		gap: 16px 24px;
+		padding: 16px 20px 16px 16px;
 		flex-wrap: nowrap;
 	}
 	.brand {
 		display: flex;
 		align-items: center;
-		gap: 0.5rem;
-		font-weight: 700;
+		gap: 14px;
 		color: var(--text);
-		margin-right: 1rem;
+		text-decoration: none;
+		min-height: 44px;
+	}
+	.logo {
+		display: grid;
+		place-items: center;
+		width: 52px;
+		height: 52px;
+		border-radius: 50%;
+		background: var(--screen);
+		color: var(--accent);
+		box-shadow: var(--screen-shadow);
+	}
+	.brand-text {
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+	}
+	.brand-name {
+		font-size: 24px;
+		line-height: 1;
+		letter-spacing: 0.04em;
+	}
+	.brand .stripes {
+		width: 56px;
+		gap: 2px;
+	}
+	.brand .stripes > span {
+		height: 3px;
 	}
 	.links {
 		display: flex;
 		align-items: center;
-		gap: 0.25rem 1rem;
+		gap: 16px;
 		flex: 1;
 	}
-	.links a {
-		color: var(--muted);
-	}
-	.links a.active,
-	.links a:hover {
-		color: var(--text);
-		text-decoration: none;
+	.tools {
+		display: flex;
+		align-items: center;
+		gap: 16px;
 	}
 	.conn {
-		color: var(--red);
+		display: inline-flex;
+		align-items: center;
+		gap: 10px;
 	}
-	.conn.ok {
-		color: var(--accent);
+	.conn .label {
+		font-size: 12px;
+		white-space: nowrap;
 	}
 	.user {
-		white-space: nowrap;
+		text-transform: none;
+		letter-spacing: 0;
+		font-size: 15px;
+	}
+	.user-text {
+		display: inline-flex;
+		align-items: baseline;
+		gap: 10px;
+	}
+	.user-text .value {
+		font-size: 12px;
 	}
 	.burger {
 		display: none;
-		margin-left: auto;
 	}
-	@media (max-width: 860px) {
+	@media (max-width: 1440px) {
+		.conn .label,
+		.user-text .value {
+			display: none;
+		}
+	}
+	@media (max-width: 1100px) {
+		.deck {
+			justify-content: space-between;
+			flex-wrap: wrap;
+		}
 		.burger {
 			display: inline-flex;
 		}
 		.links {
 			display: none;
-			position: absolute;
-			top: 100%;
-			left: 0;
-			right: 0;
+			order: 10;
+			flex-basis: 100%;
 			flex-direction: column;
 			align-items: stretch;
-			background: var(--bg-2);
-			border-bottom: 1px solid var(--border);
-			padding: 0.75rem 1rem;
+			padding: 8px 4px 4px;
 		}
 		.links.open {
 			display: flex;
 		}
-		.links .spacer {
+	}
+	@media (max-width: 560px) {
+		.user-text,
+		.brand .stripes {
 			display: none;
+		}
+		.tools {
+			gap: 12px;
+		}
+		.user {
+			width: 44px;
+			padding: 0;
+			border-radius: 50%;
+			box-shadow: var(--relief-sm);
+		}
+		.user[aria-current='page'] {
+			box-shadow: var(--hollow);
 		}
 	}
 </style>

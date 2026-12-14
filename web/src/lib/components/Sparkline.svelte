@@ -1,5 +1,5 @@
 <script lang="ts">
-	// Petit graphique SVG sans dépendance (séries de la session courante).
+	// Petit graphique SVG sans dépendance (séries de la session courante), tracé sur un écran.
 	let {
 		values,
 		max = undefined,
@@ -13,23 +13,55 @@
 		const m = max ?? Math.max(1, ...values) * 1.1;
 		const step = w / (values.length - 1);
 		return values
-			.map((v, i) => `${i ? 'L' : 'M'}${(i * step).toFixed(1)},${(height - (Math.min(v, m) / m) * height).toFixed(1)}`)
+			.map((v, i) => `${i ? 'L' : 'M'}${(i * step).toFixed(1)},${(height - (Math.min(v, m) / m) * (height - 4) - 2).toFixed(1)}`)
 			.join(' ');
 	});
 </script>
 
-<svg viewBox="0 0 {w} {height}" preserveAspectRatio="none" style="height: {height}px">
+<div class="plot" style="height: {height}px">
 	{#if path}
-		<path d="{path} L{w},{height} L0,{height} Z" fill={color} opacity="0.12" />
-		<path d={path} fill="none" stroke={color} stroke-width="1.5" vector-effect="non-scaling-stroke" />
+		<svg viewBox="0 0 {w} {height}" preserveAspectRatio="none" aria-hidden="true">
+			{#each [0.25, 0.5, 0.75] as g (g)}
+				<line x1="0" x2={w} y1={height * g} y2={height * g} class="grid" vector-effect="non-scaling-stroke" />
+			{/each}
+			<path d="{path} L{w},{height} L0,{height} Z" fill={color} opacity="0.14" />
+			<path
+				d={path}
+				fill="none"
+				stroke={color}
+				stroke-width="2"
+				stroke-linecap="round"
+				stroke-linejoin="round"
+				vector-effect="non-scaling-stroke"
+			/>
+		</svg>
 	{:else}
-		<text x="50%" y="55%" text-anchor="middle" fill="var(--muted)" font-size="11">en attente de données…</text>
+		<span class="wait">EN ATTENTE DE DONNÉES</span>
 	{/if}
-</svg>
+</div>
 
 <style>
+	.plot {
+		position: relative;
+		display: grid;
+		place-items: center;
+	}
 	svg {
+		position: absolute;
+		inset: 0;
 		width: 100%;
+		height: 100%;
 		display: block;
+	}
+	.grid {
+		stroke: var(--scr-off);
+		stroke-width: 1;
+		stroke-dasharray: 2 4;
+	}
+	.wait {
+		font-family: var(--mono);
+		font-size: 11px;
+		letter-spacing: 0.14em;
+		color: var(--scr-muted);
 	}
 </style>

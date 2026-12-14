@@ -1,14 +1,17 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { Terminal } from '@xterm/xterm';
+	import { Terminal, type ITheme } from '@xterm/xterm';
 	import { FitAddon } from '@xterm/addon-fit';
 	import '@xterm/xterm/css/xterm.css';
+	import Icon from './Icon.svelte';
 	import { live } from '#lib/live.svelte.ts';
+	import { theme } from '#lib/theme.svelte.ts';
 	import { post, errorMessage } from '#lib/api.ts';
 
 	let { serverId, canSend }: { serverId: string; canSend: boolean } = $props();
 
 	let el: HTMLDivElement;
+	let term: Terminal | undefined;
 	let input = $state('');
 	let error = $state('');
 	let sending = $state(false);
@@ -27,44 +30,74 @@
 
 	function colorize(line: string): string {
 		if (line.startsWith('[minager]')) return `\x1b[36m${line}\x1b[0m`;
-		if (line.startsWith('> ')) return `\x1b[32m${line}\x1b[0m`;
+		if (line.startsWith('> ')) return `\x1b[33m${line}\x1b[0m`;
 		if (/\b(ERROR|SEVERE|FATAL)\b|Exception/.test(line)) return `\x1b[31m${line}\x1b[0m`;
-		if (/\bWARN(ING)?\b/.test(line)) return `\x1b[33m${line}\x1b[0m`;
+		if (/\bWARN(ING)?\b/.test(line)) return `\x1b[35m${line}\x1b[0m`;
 		return line;
 	}
 
+	// Palette de l'écran (--screen-deep) : chaque couleur ≥ 4,5:1 sur le fond.
+	function termTheme(): ITheme {
+		const bg = getComputedStyle(document.documentElement).getPropertyValue('--screen-deep').trim() || '#1e1b17';
+		return {
+			background: bg,
+			foreground: '#EDE5D3',
+			cursor: bg,
+			selectionBackground: '#4A443B',
+			cyan: '#4FB3AB',
+			yellow: '#E9A93B',
+			red: '#E5604B',
+			magenta: '#E8692A',
+			green: '#2F9C93'
+		};
+	}
+
 	onMount(() => {
-		const term = new Terminal({
+		const t = new Terminal({
 			convertEol: true,
 			disableStdin: true,
 			cursorBlink: false,
-			fontFamily: 'ui-monospace, "JetBrains Mono", Menlo, monospace',
+			fontFamily: '"Share Tech Mono", ui-monospace, Menlo, monospace',
 			fontSize: 13,
+			lineHeight: 1.25,
 			scrollback: 5000,
-			theme: { background: '#0b0f14', foreground: '#d1d9e0', cursor: '#0b0f14' }
+			theme: termTheme()
 		});
+		term = t;
 		const fit = new FitAddon();
-		term.loadAddon(fit);
-		term.open(el);
+		t.loadAddon(fit);
+		t.open(el);
 		fit.fit();
+		// la police mono peut arriver après l'ouverture : on remesure
+		document.fonts?.ready.then(() => {
+			t.options.fontFamily = '"Share Tech Mono", ui-monospace, Menlo, monospace';
+			fit.fit();
+		});
 		const ro = new ResizeObserver(() => fit.fit());
 		ro.observe(el);
 
 		const unsub = live.subscribeConsole(serverId, {
 			history(lines, err) {
-				term.reset();
-				if (err) term.writeln(`\x1b[31m[minager] console indisponible : ${err}\x1b[0m`);
-				for (const l of lines) term.writeln(colorize(l));
+				t.reset();
+				if (err) t.writeln(`\x1b[31m[minager] console indisponible : ${err}\x1b[0m`);
+				for (const l of lines) t.writeln(colorize(l));
 			},
 			line(l) {
-				term.writeln(colorize(l));
+				t.writeln(colorize(l));
 			}
 		});
 		return () => {
 			unsub();
 			ro.disconnect();
-			term.dispose();
+			t.dispose();
+			term = undefined;
 		};
+	});
+
+	// Suit le thème (fond d'écran clair/sombre).
+	$effect(() => {
+		void theme.mode;
+		if (term) term.options.theme = termTheme();
 	});
 
 	async function send(e: SubmitEvent) {
@@ -108,12 +141,17 @@
 	}
 </script>
 
-<div class="console">
-	<div class="term" bind:this={el}></div>
+<section class="panel console" aria-label="Console du serveur">
+	<div class="screen deep term-screen">
+		<div class="stripes" aria-hidden="true"><span></span><span></span><span></span></div>
+		<div class="term" bind:this={el}></div>
+	</div>
 	{#if canSend}
-		<form class="row" onsubmit={send}>
-			<span class="prompt mono">&gt;</span>
+		<form onsubmit={send}>
+			<label class="sr-only" for="console-cmd">Commande</label>
+			<span class="prompt value" aria-hidden="true">&gt;</span>
 			<input
+				id="console-cmd"
 				class="mono"
 				bind:value={input}
 				{onkeydown}
@@ -122,33 +160,55 @@
 				spellcheck="false"
 				disabled={sending}
 			/>
-			<button type="submit" disabled={sending || !input.trim()}>Envoyer</button>
+			<button type="submit" class="round" aria-label="Envoyer la commande" disabled={sending || !input.trim()}>
+				<Icon name="send" />
+			</button>
 		</form>
-		{#if error}<div class="error small">{error}</div>{/if}
+		{#if error}<p class="alert small"><span class="led rec"></span><span>{error}</span></p>{/if}
 	{/if}
-</div>
+</section>
 
 <style>
 	.console {
 		display: flex;
 		flex-direction: column;
-		gap: 0.5rem;
+		gap: 24px;
+	}
+	.term-screen {
+		position: relative;
+		padding: 28px 18px 16px;
+	}
+	.term-screen .stripes {
+		position: absolute;
+		top: 10px;
+		right: 18px;
+		width: 48px;
+		gap: 3px;
+	}
+	.term-screen .stripes > span {
+		height: 3px;
 	}
 	.term {
-		height: min(65vh, 640px);
-		background: #0b0f14;
-		border: 1px solid var(--border);
-		border-radius: var(--radius);
-		padding: 0.5rem;
+		height: min(62vh, 620px);
 		overflow: hidden;
 	}
 	form {
-		flex-wrap: nowrap;
+		position: relative;
+		display: flex;
+		align-items: center;
+		gap: 16px;
 	}
 	.prompt {
-		color: var(--accent);
+		position: absolute;
+		left: 16px;
+		color: var(--text-muted);
+		pointer-events: none;
 	}
-	.error {
+	form input {
+		padding-left: 36px;
+		font-size: 14px;
+	}
+	.alert {
 		margin: 0;
 	}
 </style>

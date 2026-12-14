@@ -26,14 +26,25 @@
 	}
 </script>
 
-<h1>Mon compte</h1>
-{#if auth.user}
-	<p class="muted">{auth.user.username} · {roleLabels[auth.user.role]}</p>
-{/if}
+<div class="page-head">
+	<div>
+		<span class="label">Session</span>
+		<h1>Mon compte</h1>
+	</div>
+	{#if auth.user}
+		<div class="screen who">
+			<span class="label">Utilisateur</span>
+			<span class="value">{auth.user.username}</span>
+			<span class="label">Rôle</span>
+			<span class="value">{roleLabels[auth.user.role]}</span>
+		</div>
+	{/if}
+</div>
 
-<form class="card form" onsubmit={submit}>
+<form class="panel form" onsubmit={submit}>
+	<span class="label">Sécurité</span>
 	<h2>Changer le mot de passe</h2>
-	{#if error}<div class="error">{error}</div>{/if}
+	{#if error}<p class="alert" role="alert"><span class="led rec"></span><span>{error}</span></p>{/if}
 	<div class="field">
 		<label for="cur">Mot de passe actuel</label>
 		<input id="cur" type="password" bind:value={current} autocomplete="current-password" required />
@@ -50,7 +61,29 @@
 </form>
 
 <style>
+	.page-head .label {
+		margin-bottom: 6px;
+	}
+	.who {
+		display: grid;
+		grid-template-columns: auto auto;
+		gap: 4px 16px;
+		align-items: baseline;
+	}
+	.who .label {
+		margin: 0;
+		font-size: 11px;
+	}
+	.who .value {
+		color: var(--mustard);
+	}
 	.form {
-		max-width: 420px;
+		max-width: 520px;
+	}
+	.form > .label {
+		margin-bottom: 6px;
+	}
+	.alert {
+		margin: 0 0 24px;
 	}
 </style>

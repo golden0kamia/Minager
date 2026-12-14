@@ -1,5 +1,6 @@
 <script lang="ts">
 	import ServerCard from '#lib/components/ServerCard.svelte';
+	import Icon from '#lib/components/Icon.svelte';
 	import { live } from '#lib/live.svelte.ts';
 	import { can } from '#lib/auth.svelte.ts';
 	import { get, post, errorMessage } from '#lib/api.ts';
@@ -40,6 +41,7 @@
 		)
 	);
 	const online = $derived(servers.filter((s) => liveOf(s).status === 'running').length);
+	const pad = (n: number) => String(n).padStart(2, '0');
 
 	async function action(id: string, act: string) {
 		try {
@@ -50,42 +52,59 @@
 	}
 </script>
 
-<div class="row head">
-	<h1>Serveurs</h1>
-	<span class="muted">{online}/{servers.length} en ligne</span>
+<div class="page-head">
+	<div>
+		<span class="label">Tableau de bord</span>
+		<h1>Serveurs</h1>
+	</div>
+	<div class="screen counter" aria-label="{online} serveurs en ligne sur {servers.length}">
+		<span class="led {online ? 'ok' : ''}"></span>
+		<span class="digits">{pad(online)}<span class="sep">/</span>{pad(servers.length)}</span>
+		<span class="label">En ligne</span>
+	</div>
 	<span class="spacer"></span>
-	{#if can('admin')}<a class="btn primary" href="/servers/new">+ Nouveau serveur</a>{/if}
+	{#if can('admin')}<a class="btn primary" href="/servers/new"><Icon name="plus" size={18} />Nouveau serveur</a>{/if}
 </div>
 
-{#if error}<div class="error">{error}</div>{/if}
+{#if error}<p class="alert"><span class="led rec"></span><span>{error}</span></p>{/if}
 
 {#if servers.length > 0}
-	<div class="row filters">
-		<select bind:value={fMachine} aria-label="Machine">
-			<option value="">Toutes les machines</option>
-			{#each machines as m (m)}<option value={m}>{m}</option>{/each}
-		</select>
-		<select bind:value={fStatus} aria-label="Statut">
-			<option value="">Tous les statuts</option>
-			{#each Object.entries(statusLabels) as [k, v] (k)}<option value={k}>{v}</option>{/each}
-		</select>
-		<select bind:value={fType} aria-label="Type">
-			<option value="">Tous les types</option>
-			{#each Object.entries(typeLabels) as [k, v] (k)}<option value={k}>{v}</option>{/each}
-		</select>
+	<div class="filters">
+		<div>
+			<label for="f-machine">Machine</label>
+			<select id="f-machine" bind:value={fMachine}>
+				<option value="">Toutes</option>
+				{#each machines as m (m)}<option value={m}>{m}</option>{/each}
+			</select>
+		</div>
+		<div>
+			<label for="f-status">Statut</label>
+			<select id="f-status" bind:value={fStatus}>
+				<option value="">Tous</option>
+				{#each Object.entries(statusLabels) as [k, v] (k)}<option value={k}>{v}</option>{/each}
+			</select>
+		</div>
+		<div>
+			<label for="f-type">Type</label>
+			<select id="f-type" bind:value={fType}>
+				<option value="">Tous</option>
+				{#each Object.entries(typeLabels) as [k, v] (k)}<option value={k}>{v}</option>{/each}
+			</select>
+		</div>
 	</div>
 {/if}
 
 {#if !loaded}
 	<p class="muted">Chargement…</p>
 {:else if servers.length === 0}
-	<div class="card empty">
+	<section class="panel empty">
+		<div class="stripes" aria-hidden="true"><span></span><span></span><span></span></div>
 		<h2>Aucun serveur</h2>
 		<p class="muted">
 			Commencez par <a href="/admin/agents">enrôler une machine</a>, puis
 			{#if can('admin')}<a href="/servers/new">créez un serveur</a>{:else}demandez à un administrateur de créer un serveur{/if}.
 		</p>
-	</div>
+	</section>
 {:else}
 	<div class="grid">
 		{#each filtered as s (s.id)}
@@ -97,26 +116,52 @@
 {/if}
 
 <style>
-	.head {
-		margin-bottom: 1rem;
+	.page-head .label {
+		margin-bottom: 6px;
 	}
-	.head h1 {
+	.counter {
+		display: inline-flex;
+		align-items: center;
+		gap: 14px;
+		padding: 12px 20px;
+	}
+	.digits {
+		font-family: var(--mono);
+		font-size: 28px;
+		line-height: 1;
+		color: var(--mustard);
+		letter-spacing: 0.06em;
+	}
+	.sep {
+		color: var(--scr-muted);
+		margin: 0 2px;
+	}
+	.counter .label {
+		font-size: 12px;
+	}
+	.alert {
 		margin: 0;
 	}
 	.filters {
-		margin-bottom: 1rem;
-	}
-	.filters select {
-		width: auto;
-		min-width: 170px;
+		display: grid;
+		grid-template-columns: repeat(3, minmax(0, 240px));
+		gap: 24px;
 	}
 	.empty {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
 		text-align: center;
-		padding: 2rem;
+		gap: 16px;
+		padding: 56px 28px;
+	}
+	.empty h2 {
+		margin: 0;
 	}
 	@media (max-width: 640px) {
-		.filters select {
-			flex: 1 1 100%;
+		.filters {
+			grid-template-columns: 1fr;
+			gap: 16px;
 		}
 	}
 </style>
