@@ -287,8 +287,10 @@ func TestPanelEndToEnd(t *testing.T) {
 	})
 
 	// abonnement console : historique puis ligne live
+	// La ligne live n'est émise qu'après réception de l'historique : celui-ci
+	// n'est envoyé qu'une fois l'abonnement enregistré côté hub, sinon la
+	// ligne peut être diffusée avant l'abonnement et perdue.
 	_ = wsjson.Write(ctx, bws, map[string]string{"type": "console.subscribe", "id": srv.ID})
-	_ = fa.peer.NotifyWait(protocol.EventConsoleLine, protocol.ConsoleLine{ID: srv.ID, Line: "live!"})
 	gotHistory, gotLive := false, false
 	rctx, rcancel := context.WithTimeout(ctx, 5*time.Second)
 	defer rcancel()
@@ -299,9 +301,12 @@ func TestPanelEndToEnd(t *testing.T) {
 		}
 		switch m["type"] {
 		case "console.history":
-			gotHistory = true
+			if !gotHistory {
+				gotHistory = true
+				_ = fa.peer.NotifyWait(protocol.EventConsoleLine, protocol.ConsoleLine{ID: srv.ID, Line: "live!"})
+			}
 		case "console.line":
-			gotLive = m["line"] == "live!"
+			gotLive = gotLive || m["line"] == "live!"
 		}
 	}
 
