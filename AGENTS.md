@@ -46,3 +46,4 @@ Data store: PostgreSQL + TimescaleDB. Metrics go into hypertables (`server_metri
 - **Cut releases regularly** once a feature or a set of fixes is usable. Bump the latest tag following semver (`git tag --sort=-v:refname | head -1`): patch for fixes, minor for features. Then run `git tag -a vX.Y.Z -m "vX.Y.Z" && git push origin vX.Y.Z`. Pushing the tag triggers `.github/workflows/release.yml`, which runs the CI, publishes the GitHub release (binaries, installers, SHA256SUMS) and pushes the `ghcr.io/<owner>/minager-panel` image.
 - Never tag a commit whose CI is red. Check the CI run after each push (`gh run list` / `gh run watch`) and fix any failure before releasing.
 - Never force-push or rewrite history on `main`.
+- The repo is edited from Windows (`core.fileMode=false`), so new shell scripts are committed without the executable bit and CI fails with `Permission denied`. Run `git update-index --chmod=+x <file>.sh` for every new script.
