@@ -49,6 +49,38 @@ export const get = <T>(path: string) => api<T>('GET', path);
 export const post = <T>(path: string, body?: unknown) => api<T>('POST', path, body ?? {});
 export const del = <T>(path: string) => api<T>('DELETE', path);
 export const patch = <T>(path: string, body: unknown) => api<T>('PATCH', path, body);
+export const put = <T>(path: string, body: unknown) => api<T>('PUT', path, body);
+
+/** Envoie un fichier brut (corps binaire) avec suivi de progression (0–1). */
+export function upload(path: string, file: Blob, onProgress?: (p: number) => void): Promise<void> {
+	return new Promise((resolve, reject) => {
+		const xhr = new XMLHttpRequest();
+		xhr.open('POST', path);
+		xhr.withCredentials = true;
+		xhr.setRequestHeader('Content-Type', 'application/octet-stream');
+		if (auth.csrf) xhr.setRequestHeader('X-CSRF-Token', auth.csrf);
+		xhr.upload.onprogress = (e) => {
+			if (e.lengthComputable) onProgress?.(e.loaded / e.total);
+		};
+		xhr.onerror = () => reject(new ApiError(0, 'Panel injoignable'));
+		xhr.onload = () => {
+			if (xhr.status >= 200 && xhr.status < 300) return resolve();
+			let msg = `Erreur ${xhr.status}`;
+			try {
+				msg = JSON.parse(xhr.responseText)?.error ?? msg;
+			} catch {
+				/* corps non JSON */
+			}
+			reject(new ApiError(xhr.status, msg));
+		};
+		xhr.send(file);
+	});
+}
+
+/** Construit une query string (?a=1&b=2). */
+export function qs(params: Record<string, string>): string {
+	return '?' + new URLSearchParams(params).toString();
+}
 
 export function errorMessage(e: unknown): string {
 	return e instanceof Error ? e.message : String(e);

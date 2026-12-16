@@ -5,11 +5,16 @@
 	import StatusBadge from '#lib/components/StatusBadge.svelte';
 	import Sparkline from '#lib/components/Sparkline.svelte';
 	import Icon from '#lib/components/Icon.svelte';
+	import PlayersTab from '#lib/components/tabs/PlayersTab.svelte';
+	import SettingsTab from '#lib/components/tabs/SettingsTab.svelte';
+	import PluginsTab from '#lib/components/tabs/PluginsTab.svelte';
+	import FilesTab from '#lib/components/tabs/FilesTab.svelte';
+	import BackupsTab from '#lib/components/tabs/BackupsTab.svelte';
 	import { live } from '#lib/live.svelte.ts';
 	import { can } from '#lib/auth.svelte.ts';
 	import { get, post, del, errorMessage, ApiError } from '#lib/api.ts';
 	import { fmtBytes, fmtDate, fmtMB, fmtPct, typeLabels } from '#lib/format.ts';
-	import type { Live, Server } from '#lib/types.ts';
+	import type { Live, Role, Server } from '#lib/types.ts';
 
 	const id = $derived(page.params.id ?? '');
 	let server = $state<Server | null>(null);
@@ -17,16 +22,19 @@
 	let notFound = $state(false);
 	let pending = $state('');
 
-	const tabs = [
-		{ id: 'overview', label: "Vue d'ensemble", ready: true },
-		{ id: 'console', label: 'Terminal', ready: true },
-		{ id: 'players', label: 'Joueurs', ready: false },
-		{ id: 'settings', label: 'Paramètres', ready: false },
-		{ id: 'plugins', label: 'Plugins / Mods', ready: false },
-		{ id: 'files', label: 'Fichiers', ready: false },
-		{ id: 'backups', label: 'Sauvegardes', ready: false }
+	// Rôle minimal pour voir l'onglet (cf. docs/SPEC.md §2 ; le panel applique les mêmes règles).
+	const allTabs: { id: string; label: string; role: Role }[] = [
+		{ id: 'overview', label: "Vue d'ensemble", role: 'viewer' },
+		{ id: 'console', label: 'Terminal', role: 'viewer' },
+		{ id: 'players', label: 'Joueurs', role: 'viewer' },
+		{ id: 'settings', label: 'Paramètres', role: 'admin' },
+		{ id: 'plugins', label: 'Plugins / Mods', role: 'admin' },
+		{ id: 'files', label: 'Fichiers', role: 'admin' },
+		{ id: 'backups', label: 'Sauvegardes', role: 'viewer' }
 	];
-	const tab = $derived(page.url.searchParams.get('tab') ?? 'overview');
+	const tabs = $derived(allTabs.filter((t) => can(t.role)));
+	const requested = $derived(page.url.searchParams.get('tab') ?? 'overview');
+	const tab = $derived(tabs.some((t) => t.id === requested) ? requested : 'overview');
 
 	$effect(() => {
 		const sid = id;
@@ -157,12 +165,7 @@
 
 	<div class="tabs hide-mobile" role="group" aria-label="Onglets du serveur">
 		{#each tabs as t (t.id)}
-			<button
-				aria-pressed={tab === t.id}
-				disabled={!t.ready}
-				title={t.ready ? '' : 'Prochain jalon'}
-				onclick={() => setTab(t.id)}
-			>
+			<button aria-pressed={tab === t.id} onclick={() => setTab(t.id)}>
 				{#if tab === t.id}<span class="led teal"></span>{/if}{t.label}
 			</button>
 		{/each}
@@ -170,12 +173,22 @@
 	<div class="tabs-mobile">
 		<label for="tab-select">Onglet</label>
 		<select id="tab-select" value={tab} onchange={(e) => setTab(e.currentTarget.value)}>
-			{#each tabs as t (t.id)}<option value={t.id} disabled={!t.ready}>{t.label}{t.ready ? '' : ' (à venir)'}</option>{/each}
+			{#each tabs as t (t.id)}<option value={t.id}>{t.label}</option>{/each}
 		</select>
 	</div>
 
 	{#if tab === 'console'}
 		{#key id}<Console serverId={id} canSend={can('moderator')} />{/key}
+	{:else if tab === 'players'}
+		{#key id}<PlayersTab serverId={id} status={lv.status} />{/key}
+	{:else if tab === 'settings'}
+		{#key id}<SettingsTab {server} status={lv.status} onsaved={(s) => (server = s)} />{/key}
+	{:else if tab === 'plugins'}
+		{#key id}<PluginsTab {server} />{/key}
+	{:else if tab === 'files'}
+		{#key id}<FilesTab serverId={id} />{/key}
+	{:else if tab === 'backups'}
+		{#key id}<BackupsTab {server} status={lv.status} onsettings={() => setTab('settings')} />{/key}
 	{:else}
 		<div class="grid tiles">
 			<div class="tile">
@@ -230,6 +243,7 @@
 				<dt class="label">Identifiant</dt><dd class="value">{server.id}</dd>
 				<dt class="label">Image Java</dt><dd class="value">{server.java_image || 'automatique (selon la version)'}</dd>
 				<dt class="label">Options JVM</dt><dd class="value">{server.jvm_flags.length ? server.jvm_flags.join(' ') : '—'}</dd>
+				<dt class="label">Redémarrage auto</dt><dd class="value">{server.auto_restart ? `oui (${server.auto_restart_max} tentatives max)` : 'non'}</dd>
 				<dt class="label">Créé le</dt><dd class="value">{fmtDate(server.created_at)}</dd>
 			</dl>
 		</section>

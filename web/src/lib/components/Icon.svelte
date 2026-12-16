@@ -30,7 +30,21 @@
 		user: ['M20 21a8 8 0 0 0-16 0', 'M8 7a4 4 0 1 0 8 0a4 4 0 1 0-8 0'],
 		arrowLeft: ['M19 12H5', 'M11 18l-6-6 6-6'],
 		arrowRight: ['M5 12h14', 'M13 6l6 6-6 6'],
-		send: ['M4 12h12', 'M12 6l6 6-6 6']
+		send: ['M4 12h12', 'M12 6l6 6-6 6'],
+		folder: ['M3 6.5V19h18V8.5h-9l-2-2z'],
+		file: ['M6 3h8l4 4v14H6z', 'M14 3v4h4'],
+		download: ['M12 4v11', 'M7 10l5 5 5-5', 'M5 20h14'],
+		upload: ['M12 16V5', 'M7 10l5-5 5 5', 'M5 20h14'],
+		pencil: ['M4 20h4L19 9l-4-4L4 16z', 'M13.5 6.5l4 4'],
+		save: ['M5 4h11l3 3v13H5z', 'M8 4v5h7V4', 'M8 20v-6h8v6'],
+		archive: ['M3 5h18v4H3z', 'M5 9v11h14V9', 'M10 13h4'],
+		arrowUp: ['M12 19V5', 'M6 11l6-6 6 6'],
+		folderPlus: ['M3 6.5V19h18V8.5h-9l-2-2z', 'M12 11v5', 'M9.5 13.5h5'],
+		filePlus: ['M6 3h8l4 4v14H6z', 'M14 3v4h4', 'M12 11v6', 'M9 14h6'],
+		refresh: ['M20 12a8 8 0 1 1-2.34-5.66', 'M20 4v5h-5'],
+		shield: ['M12 3l8 3v6c0 4.5-3.4 8.2-8 9-4.6-.8-8-4.5-8-9V6z'],
+		ban: ['M5 12a7 7 0 1 0 14 0a7 7 0 1 0-14 0', 'M7 7l10 10'],
+		history: ['M3 12a9 9 0 1 0 3-6.7', 'M3 4v5h5', 'M12 7v5l3 2']
 	} as const;
 	export type IconName = keyof typeof paths;
 </script>

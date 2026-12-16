@@ -49,8 +49,75 @@ export interface Server {
 	java_image: string;
 	jvm_flags: string[];
 	auto_restart: boolean;
+	auto_restart_max: number;
+	backup_keep: number;
+	backup_interval_hours: number;
 	created_at: string;
 	live: Live;
+}
+
+export interface FileEntry {
+	name: string;
+	dir: boolean;
+	size: number;
+	mod_time: string;
+}
+
+export interface FileList {
+	path: string;
+	entries: FileEntry[];
+}
+
+export interface Properties {
+	keys: string[];
+	values: Record<string, string>;
+}
+
+export interface PlayerEntry {
+	uuid: string;
+	name: string;
+	level?: number;
+}
+
+export interface BanEntry {
+	uuid?: string;
+	name?: string;
+	ip?: string;
+	created?: string;
+	source?: string;
+	expires?: string;
+	reason?: string;
+}
+
+export interface PlayersInfo {
+	running: boolean;
+	online: string[];
+	whitelist_enabled: boolean;
+	whitelist: PlayerEntry[];
+	ops: PlayerEntry[];
+	banned: BanEntry[];
+	banned_ips: BanEntry[];
+	history: { name: string; join: boolean; at: string }[];
+}
+
+export interface BackupInfo {
+	name: string;
+	size: number;
+	created_at: string;
+	auto: boolean;
+}
+
+export interface BackupList {
+	backups: BackupInfo[];
+	running?: '' | 'backup' | 'restore';
+}
+
+export interface BackupStatus {
+	id: string;
+	op: 'backup' | 'restore';
+	running: boolean;
+	name?: string;
+	error?: string;
 }
 
 export interface HostStats {

@@ -1,4 +1,4 @@
-import type { AgentLive, HostStats, Live, ServerStats } from './types.ts';
+import type { AgentLive, BackupStatus, HostStats, Live, ServerStats } from './types.ts';
 
 type ConsoleHandler = {
 	history: (lines: string[], error?: string) => void;
@@ -17,6 +17,8 @@ class LiveState {
 	version = $state(0);
 	/** Derniers points de métriques par serveur (graphiques de la session). */
 	history = $state<Record<string, { t: number; cpu: number; mem: number; players: number }[]>>({});
+	/** Dernier événement de sauvegarde / restauration par serveur. */
+	backups = $state<Record<string, BackupStatus & { t: number }>>({});
 
 	#ws: WebSocket | null = null;
 	#consoles = new Map<string, Set<ConsoleHandler>>();
@@ -87,6 +89,9 @@ class LiveState {
 				a.host = m.host as HostStats;
 				break;
 			}
+			case 'backup.status':
+				this.backups[m.id] = { ...(m.backup as BackupStatus), t: Date.now() };
+				break;
 			case 'servers.changed':
 				this.version++;
 				break;

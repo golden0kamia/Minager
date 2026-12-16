@@ -6,8 +6,10 @@
 		id,
 		checked = $bindable(false),
 		disabled = false,
+		onchange,
 		children
-	}: { id: string; checked?: boolean; disabled?: boolean; children: Snippet } = $props();
+	}: { id: string; checked?: boolean; disabled?: boolean; onchange?: (checked: boolean) => void; children: Snippet } =
+		$props();
 </script>
 
 <div class="switch-row">
@@ -20,7 +22,10 @@
 		{disabled}
 		class="switch"
 		class:on={checked}
-		onclick={() => (checked = !checked)}
+		onclick={() => {
+			checked = !checked;
+			onchange?.(checked);
+		}}
 	>
 		<span class="track"><span class="knob"></span></span>
 	</button>
