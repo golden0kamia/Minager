@@ -15,7 +15,15 @@ Jalon 1 (MVP) livré :
 - tableau de bord temps réel (statut, CPU, RAM, disque, joueurs) et ressources des machines ;
 - comptes et rôles (administrateur, modérateur, lecture seule), sessions cookie HttpOnly, CSRF, argon2id.
 
-À venir (jalons 2 à 6) : plugin compagnon (TPS/MSPT), historique TimescaleDB, Velocity, paramètres / fichiers / plugins / joueurs, sauvegardes, redémarrage automatique, alertes.
+Onglets de gestion d'un serveur :
+
+- **Joueurs** : connectés, whitelist, opérateurs, bannissements (pseudo et IP), expulsion, connexions récentes ;
+- **Paramètres** : mémoire, image Java, options JVM (flags Aikar), redémarrage automatique après crash (backoff, limite de tentatives), sauvegardes planifiées et rétention, `server.properties` en champs typés ;
+- **Plugins / Mods** : liste, activation / désactivation, envoi de `.jar`, suppression ;
+- **Fichiers** : explorateur confiné au dossier du serveur, éditeur texte, envoi (glisser-déposer) et téléchargement ;
+- **Sauvegardes** : archives `tar.zst` sur la machine de l'agent, à chaud (`save-off` / `save-all`), planifiées, téléchargement, restauration serveur arrêté.
+
+À venir : plugin compagnon (TPS/MSPT), historique TimescaleDB, Velocity, alertes multi-canaux, coloration syntaxique de l'éditeur.
 
 ## Installation
 

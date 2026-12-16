@@ -52,7 +52,10 @@ panel/internal/pki     CA interne, certificat serveur agents, signature des CSR
 panel/internal/hub     état temps réel, connexions agents, diffusion navigateurs
 panel/internal/api     HTTP navigateur (session cookie + CSRF + rôles) et point d'entrée agents (mTLS)
 agent/internal/runtime Podman (API libpod sur socket Unix) ou process (dev)
-agent/internal/manager cycle de vie, console, détection de crash, métriques
+agent/internal/manager cycle de vie, console, crash et redémarrage auto, métriques, joueurs, sauvegardes
+agent/internal/files   accès fichiers confiné au dossier du serveur (os.Root : pas d'évasion par .. ni lien)
+agent/internal/props   lecture/écriture de server.properties (commentaires et ordre conservés)
+agent/internal/archive sauvegardes tar + zstd (création, extraction sûre)
 agent/internal/link    connexion sortante agent → panel avec reconnexion
 web/                   SvelteKit 3 (SPA, adapter-static) servie par le panel
 ```
@@ -65,5 +68,9 @@ Flux : l'agent ouvre une connexion WebSocket **sortante** vers `https://panel:84
 - SvelteKit 3 : configuration dans `vite.config.ts` (pas de `svelte.config.js`), alias `#lib/…` déclaré dans `package.json` (`imports`) avec extension explicite (`#lib/api.ts`), `$app/state` (pas `$app/stores`).
 - Console Podman : **pas d'attach HTTP**. Sans TTY, Podman envoie EOF sur l'entrée standard du conteneur dès qu'une session attach se ferme (même `podman attach` en CLI) et la console du serveur meurt. Les commandes passent par le FIFO `<dossier du serveur>/.minager-console`, ouvert en lecture+écriture par le shell du conteneur (`runtime.consoleWrapper`). Le dossier des serveurs doit donc supporter les FIFO (pas exFAT/FAT ; l'agent le vérifie au démarrage).
 - Le conteneur est recréé à chaque démarrage (`Podman.Start` → `Prepare`) : un changement de mémoire/JVM/image s'applique au prochain démarrage.
+- Fichiers : le panel découpe envois et téléchargements en blocs de 1 Mio (`protocol.ChunkSize`, messages WebSocket ≤ 4 Mio en base64). Un envoi est écrit dans un fichier temporaire caché puis renommé à la fin : un `.jar` à moitié reçu n'est jamais chargé.
+- Joueurs : les actions passent par la console (`whitelist add`, `ban`…) pour que le serveur résolve lui-même les UUID (derrière Velocity, l'UUID hors ligne serait faux) ; elles exigent donc un serveur démarré. Les messages récents sont préfixés `System chat: ` dans la console (Paper 26) : les regex de l'agent l'acceptent.
+- Sauvegardes : `save-off` + `save-all flush` (attente de « Saved the game ») avant l'archive, `save-on` après ; un marqueur `<backups>/<id>/.save-off` réactive `save-on` si l'agent s'arrête en cours de route. `libraries/`, `versions/`, `cache/` et `logs/` sont exclus (régénérés au démarrage). La restauration exige un serveur arrêté et déplace les données courantes dans `.deleted/`.
+- À la connexion d'un agent, le panel lui renvoie la spec de chacun de ses serveurs (`server.update`) : la base reste la source de vérité.
 - Ajouter une migration = nouveau fichier `panel/internal/store/migrations/00N_nom.sql` ; ne jamais modifier une migration déjà appliquée.
 - `MINAGER_AGENT_URL` est inscrite dans les jetons et dans le certificat serveur : la changer impose de ré-enrôler les agents si le nom d'hôte change.
