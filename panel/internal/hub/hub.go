@@ -274,6 +274,7 @@ func (a *agentHandler) HandleEvent(event string, data json.RawMessage) {
 		for _, sid := range missing {
 			a.setStatus(protocol.ServerStatus{ID: sid, Status: protocol.StatusError, Message: "serveur absent de la machine"})
 		}
+		go a.syncSpecs()
 		h.broadcast(map[string]any{"type": "agent.status", "id": a.id, "agent": h.AgentLiveOf(a.id)}, nil)
 	case protocol.EventHostStats:
 		var hs protocol.HostStats
@@ -303,6 +304,12 @@ func (a *agentHandler) HandleEvent(event string, data json.RawMessage) {
 		}
 		h.mu.Unlock()
 		h.broadcast(map[string]any{"type": "server.stats", "id": s.ID, "stats": s}, nil)
+	case protocol.EventBackupStatus:
+		var b protocol.BackupStatus
+		if json.Unmarshal(data, &b) != nil || !a.owns(b.ID) {
+			return
+		}
+		h.broadcast(map[string]any{"type": "backup.status", "id": b.ID, "backup": b}, nil)
 	case protocol.EventConsoleLine:
 		var c protocol.ConsoleLine
 		if json.Unmarshal(data, &c) != nil || !a.owns(c.ID) {
@@ -311,6 +318,26 @@ func (a *agentHandler) HandleEvent(event string, data json.RawMessage) {
 		h.broadcast(map[string]any{"type": "console.line", "id": c.ID, "line": c.Line}, func(cl *Client) bool {
 			return cl.subscribed(c.ID)
 		})
+	}
+}
+
+// syncSpecs renvoie à l'agent la spec de ses serveurs (le panel est la source
+// de vérité : paramètres ajoutés depuis la création, agent mis à jour…).
+func (a *agentHandler) syncSpecs() {
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	servers, err := a.h.store.ListServers(ctx)
+	if err != nil {
+		a.h.log.Warn("synchronisation des serveurs", "agent", a.id, "err", err)
+		return
+	}
+	for _, s := range servers {
+		if s.AgentID != a.id {
+			continue
+		}
+		if err := a.h.CallAgent(ctx, a.id, protocol.MethodServerUpdate, s.Spec(), nil); err != nil {
+			a.h.log.Debug("synchronisation du serveur", "server", s.ID, "err", err)
+		}
 	}
 }
 

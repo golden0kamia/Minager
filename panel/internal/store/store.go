@@ -14,6 +14,8 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/golden0kamia/minager/internal/protocol"
 )
 
 //go:embed migrations/*.sql
@@ -401,13 +403,29 @@ type Server struct {
 	JVMFlags    []string  `json:"jvm_flags"`
 	AutoRestart bool      `json:"auto_restart"`
 	CreatedAt   time.Time `json:"created_at"`
+
+	AutoRestartMax      int `json:"auto_restart_max"`
+	BackupKeep          int `json:"backup_keep"`
+	BackupIntervalHours int `json:"backup_interval_hours"`
 }
 
-const serverCols = `id, agent_id, name, type, mc_version, memory_mb, port, java_image, jvm_flags, auto_restart, created_at`
+// Spec renvoie la description envoyée à l'agent.
+func (v Server) Spec() protocol.ServerSpec {
+	return protocol.ServerSpec{
+		ID: v.ID, Name: v.Name, Type: v.Type, MCVersion: v.MCVersion, MemoryMB: v.MemoryMB, Port: v.Port,
+		JavaImage: v.JavaImage, JVMFlags: v.JVMFlags, AcceptEULA: true,
+		AutoRestart: v.AutoRestart, AutoRestartMax: v.AutoRestartMax,
+		BackupKeep: v.BackupKeep, BackupIntervalHours: v.BackupIntervalHours,
+	}
+}
+
+const serverCols = `id, agent_id, name, type, mc_version, memory_mb, port, java_image, jvm_flags, auto_restart, created_at,
+	auto_restart_max, backup_keep, backup_interval_hours`
 
 func scanServer(r pgx.Row) (Server, error) {
 	var v Server
-	err := r.Scan(&v.ID, &v.AgentID, &v.Name, &v.Type, &v.MCVersion, &v.MemoryMB, &v.Port, &v.JavaImage, &v.JVMFlags, &v.AutoRestart, &v.CreatedAt)
+	err := r.Scan(&v.ID, &v.AgentID, &v.Name, &v.Type, &v.MCVersion, &v.MemoryMB, &v.Port, &v.JavaImage, &v.JVMFlags, &v.AutoRestart, &v.CreatedAt,
+		&v.AutoRestartMax, &v.BackupKeep, &v.BackupIntervalHours)
 	return v, err
 }
 
@@ -416,9 +434,25 @@ func (s *Store) CreateServer(ctx context.Context, v Server) (Server, error) {
 	if v.JVMFlags == nil {
 		v.JVMFlags = []string{}
 	}
-	out, err := scanServer(s.DB.QueryRow(ctx, `INSERT INTO servers(id, agent_id, name, type, mc_version, memory_mb, port, java_image, jvm_flags, auto_restart)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING `+serverCols,
-		v.ID, v.AgentID, v.Name, v.Type, v.MCVersion, v.MemoryMB, v.Port, v.JavaImage, v.JVMFlags, v.AutoRestart))
+	if v.AutoRestartMax == 0 {
+		v.AutoRestartMax = 3
+	}
+	out, err := scanServer(s.DB.QueryRow(ctx, `INSERT INTO servers(id, agent_id, name, type, mc_version, memory_mb, port, java_image, jvm_flags, auto_restart,
+		auto_restart_max, backup_keep, backup_interval_hours)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING `+serverCols,
+		v.ID, v.AgentID, v.Name, v.Type, v.MCVersion, v.MemoryMB, v.Port, v.JavaImage, v.JVMFlags, v.AutoRestart,
+		v.AutoRestartMax, v.BackupKeep, v.BackupIntervalHours))
+	return out, mapErr(err)
+}
+
+// UpdateServerSettings enregistre les paramètres modifiables d'un serveur.
+func (s *Store) UpdateServerSettings(ctx context.Context, v Server) (Server, error) {
+	if v.JVMFlags == nil {
+		v.JVMFlags = []string{}
+	}
+	out, err := scanServer(s.DB.QueryRow(ctx, `UPDATE servers SET memory_mb=$2, java_image=$3, jvm_flags=$4, auto_restart=$5,
+		auto_restart_max=$6, backup_keep=$7, backup_interval_hours=$8 WHERE id=$1 RETURNING `+serverCols,
+		v.ID, v.MemoryMB, v.JavaImage, v.JVMFlags, v.AutoRestart, v.AutoRestartMax, v.BackupKeep, v.BackupIntervalHours))
 	return out, mapErr(err)
 }
 

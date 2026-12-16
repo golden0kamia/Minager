@@ -16,6 +16,7 @@ import (
 	"crypto/x509/pkix"
 	"encoding/json"
 	"encoding/pem"
+	"errors"
 	"io"
 	"log/slog"
 	"net/http"
@@ -125,9 +126,12 @@ func (e *env) login() {
 
 // fakeAgent s'enrôle avec le jeton puis se connecte en mTLS.
 type fakeAgent struct {
-	peer *protocol.Peer
-	mu   sync.Mutex
-	reqs []string
+	peer    *protocol.Peer
+	mu      sync.Mutex
+	reqs    []string
+	files   map[string][]byte // fichiers terminés
+	uploads map[string][]byte // envois en cours
+	spec    protocol.ServerSpec
 }
 
 func (f *fakeAgent) HandleEvent(string, json.RawMessage) {}
@@ -143,10 +147,63 @@ func (f *fakeAgent) HandleRequest(_ context.Context, method string, params json.
 			_ = f.peer.NotifyWait(protocol.EventServerStatus, protocol.ServerStatus{ID: spec.ID, Status: protocol.StatusStopped})
 		}()
 	}
-	if method == protocol.MethodConsoleTail {
+	switch method {
+	case protocol.MethodConsoleTail:
 		return protocol.ConsoleTailResult{Lines: []string{"ligne 1"}}, nil
+	case protocol.MethodServerUpdate:
+		f.mu.Lock()
+		_ = json.Unmarshal(params, &f.spec)
+		f.mu.Unlock()
+	case protocol.MethodFilesWrite:
+		var w protocol.FileWriteParams
+		_ = json.Unmarshal(params, &w)
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		if f.uploads == nil {
+			f.uploads, f.files = map[string][]byte{}, map[string][]byte{}
+		}
+		if int64(len(f.uploads[w.Upload])) != w.Offset {
+			return nil, errors.New("bloc hors séquence")
+		}
+		f.uploads[w.Upload] = append(f.uploads[w.Upload], w.Data...)
+		if w.Done {
+			f.files[w.Path] = f.uploads[w.Upload]
+			delete(f.uploads, w.Upload)
+		}
+	case protocol.MethodFilesRead:
+		var rp protocol.FileReadParams
+		_ = json.Unmarshal(params, &rp)
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		b, ok := f.files[rp.Path]
+		if !ok {
+			return nil, errors.New("fichier introuvable")
+		}
+		end := min(rp.Offset+protocol.ChunkSize, int64(len(b)))
+		return protocol.FileChunk{Data: b[rp.Offset:end], Size: int64(len(b)), EOF: end == int64(len(b))}, nil
+	case protocol.MethodPlayersGet:
+		return protocol.PlayersInfo{Online: []string{"Steve"}}, nil
+	case protocol.MethodBackupList:
+		return protocol.BackupList{Backups: []protocol.BackupInfo{{Name: "20260101-120000.tar.zst", Size: 10}}}, nil
 	}
 	return nil, nil
+}
+
+// raw envoie un corps brut et renvoie le statut et la réponse.
+func (e *env) raw(method, path string, body []byte) (int, []byte) {
+	e.t.Helper()
+	req, _ := http.NewRequest(method, e.web.URL+path, bytes.NewReader(body))
+	req.Header.Set("Content-Type", "application/octet-stream")
+	if e.csrf != "" {
+		req.Header.Set("X-CSRF-Token", e.csrf)
+	}
+	resp, err := e.client.Do(req)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	b, _ := io.ReadAll(resp.Body)
+	return resp.StatusCode, b
 }
 
 func enrollFake(t *testing.T, token string) *tls.Config {
@@ -333,6 +390,73 @@ func TestPanelEndToEnd(t *testing.T) {
 		t.Fatalf("viewer list: %d", code)
 	}
 
+	// paramètres : relayés à l'agent puis enregistrés
+	settings := map[string]any{"memory_mb": 3072, "jvm_flags": []string{"-XX:+UseG1GC"}, "auto_restart": true,
+		"auto_restart_max": 5, "backup_keep": 3, "backup_interval_hours": 12}
+	var upd struct {
+		MemoryMB   int `json:"memory_mb"`
+		BackupKeep int `json:"backup_keep"`
+	}
+	if code := e.do("PATCH", "/api/servers/"+srv.ID, settings, &upd); code != http.StatusOK || upd.MemoryMB != 3072 || upd.BackupKeep != 3 {
+		t.Fatalf("patch: %d %+v", code, upd)
+	}
+	fa.mu.Lock()
+	if fa.spec.MemoryMB != 3072 || !fa.spec.AutoRestart || fa.spec.BackupIntervalHours != 12 {
+		t.Errorf("spec reçue par l'agent : %+v", fa.spec)
+	}
+	fa.mu.Unlock()
+	settings["auto_restart_max"] = 0
+	if code := e.do("PATCH", "/api/servers/"+srv.ID, settings, nil); code != http.StatusBadRequest {
+		t.Fatalf("patch invalide: %d", code)
+	}
+	if code := viewer.do("PATCH", "/api/servers/"+srv.ID, settings, nil); code != http.StatusForbidden {
+		t.Fatalf("viewer patch: %d", code)
+	}
+
+	// fichiers : envoi par blocs puis téléchargement identique
+	big := bytes.Repeat([]byte("0123456789abcdef"), protocol.ChunkSize/16*2+100)
+	if code, b := e.raw("POST", "/api/servers/"+srv.ID+"/files/upload?path=plugins/x.jar", big); code != http.StatusNoContent {
+		t.Fatalf("upload: %d %s", code, b)
+	}
+	if code, b := e.raw("GET", "/api/servers/"+srv.ID+"/files/download?path=plugins/x.jar", nil); code != http.StatusOK || !bytes.Equal(b, big) {
+		t.Fatalf("download: %d, %d octets (attendu %d)", code, len(b), len(big))
+	}
+	if code := e.do("PUT", "/api/servers/"+srv.ID+"/files/content", map[string]string{"path": "ops.json", "content": "[]"}, nil); code != http.StatusNoContent {
+		t.Fatalf("put content: %d", code)
+	}
+	var content struct{ Content string }
+	if code := e.do("GET", "/api/servers/"+srv.ID+"/files/content?path=ops.json", nil, &content); code != http.StatusOK || content.Content != "[]" {
+		t.Fatalf("get content: %d %+v", code, content)
+	}
+	if code := e.do("GET", "/api/servers/"+srv.ID+"/files/content?path=absent", nil, nil); code != http.StatusNotFound {
+		t.Fatalf("fichier absent: %d", code)
+	}
+	if code := viewer.do("GET", "/api/servers/"+srv.ID+"/files", nil, nil); code != http.StatusForbidden {
+		t.Fatalf("viewer files: %d", code)
+	}
+
+	// joueurs et sauvegardes : lecture pour tous, actions modérateur
+	var players struct{ Online []string }
+	if code := viewer.do("GET", "/api/servers/"+srv.ID+"/players", nil, &players); code != http.StatusOK || len(players.Online) != 1 {
+		t.Fatalf("viewer players: %d %+v", code, players)
+	}
+	if code := viewer.do("POST", "/api/servers/"+srv.ID+"/players", map[string]string{"action": "kick", "target": "Steve"}, nil); code != http.StatusForbidden {
+		t.Fatalf("viewer kick: %d", code)
+	}
+	if code := e.do("POST", "/api/servers/"+srv.ID+"/players", map[string]string{"action": "kick", "target": "Steve"}, nil); code != http.StatusNoContent {
+		t.Fatalf("kick: %d", code)
+	}
+	var backups struct{ Backups []struct{ Name string } }
+	if code := viewer.do("GET", "/api/servers/"+srv.ID+"/backups", nil, &backups); code != http.StatusOK || len(backups.Backups) != 1 {
+		t.Fatalf("viewer backups: %d %+v", code, backups)
+	}
+	if code := viewer.do("POST", "/api/servers/"+srv.ID+"/backups", nil, nil); code != http.StatusForbidden {
+		t.Fatalf("viewer backup: %d", code)
+	}
+	if code := e.do("POST", "/api/servers/"+srv.ID+"/backups", nil, nil); code != http.StatusAccepted {
+		t.Fatalf("backup: %d", code)
+	}
+
 	// suppression : l'agent ne peut pas être supprimé tant qu'il a des serveurs
 	if code := e.do("DELETE", "/api/agents/"+created.ID, nil, nil); code != http.StatusConflict {
 		t.Fatalf("delete agent avec serveurs: %d", code)
@@ -343,7 +467,8 @@ func TestPanelEndToEnd(t *testing.T) {
 	fa.mu.Lock()
 	reqs := strings.Join(fa.reqs, ",")
 	fa.mu.Unlock()
-	for _, m := range []string{protocol.MethodServerCreate, protocol.MethodServerStart, protocol.MethodServerCommand, protocol.MethodServerDelete} {
+	for _, m := range []string{protocol.MethodServerCreate, protocol.MethodServerStart, protocol.MethodServerCommand, protocol.MethodServerDelete,
+		protocol.MethodServerUpdate, protocol.MethodPlayersAction, protocol.MethodBackupCreate} {
 		if !strings.Contains(reqs, m) {
 			t.Errorf("l'agent n'a pas reçu %s (reçu: %s)", m, reqs)
 		}

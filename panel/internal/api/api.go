@@ -136,6 +136,7 @@ func (a *API) Handler() http.Handler {
 	mux.Handle("DELETE /api/servers/{id}", admin(a.deleteServer))
 	mux.Handle("POST /api/servers/{id}/{action}", mod(a.serverAction))
 	mux.Handle("GET /api/versions/{type}", viewer(a.listVersions))
+	a.routesManage(mux, viewer, mod, admin)
 
 	mux.Handle("GET /api/agents", viewer(a.listAgents))
 	mux.Handle("POST /api/agents", admin(a.createAgent))

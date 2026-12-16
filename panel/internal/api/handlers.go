@@ -222,11 +222,9 @@ func (a *API) createServer(w http.ResponseWriter, r *http.Request) {
 		a.fail(w, r, badRequest("l'EULA Minecraft doit être acceptée"))
 		return
 	}
-	for _, f := range in.JVMFlags {
-		if !reFlag.MatchString(f) || strings.HasPrefix(f, "-Xm") || strings.HasPrefix(f, "-jar") {
-			a.fail(w, r, badRequest("option JVM refusée : %q", f))
-			return
-		}
+	if err := validJVMFlags(in.JVMFlags); err != nil {
+		a.fail(w, r, err)
+		return
 	}
 	if _, err := a.Store.GetAgent(r.Context(), in.AgentID); err != nil {
 		a.fail(w, r, badRequest("machine inconnue"))
@@ -239,16 +237,14 @@ func (a *API) createServer(w http.ResponseWriter, r *http.Request) {
 	srv, err := a.Store.CreateServer(r.Context(), store.Server{
 		ID: newID(), AgentID: in.AgentID, Name: in.Name, Type: in.Type, MCVersion: in.MCVersion,
 		MemoryMB: in.MemoryMB, Port: in.Port, JavaImage: in.JavaImage, JVMFlags: in.JVMFlags,
+		AutoRestartMax: 3, BackupKeep: 7,
 	})
 	if err != nil {
 		a.fail(w, r, err)
 		return
 	}
 	a.Hub.RegisterServer(srv.ID, srv.AgentID, protocol.StatusInstalling)
-	spec := protocol.ServerSpec{
-		ID: srv.ID, Name: srv.Name, Type: srv.Type, MCVersion: srv.MCVersion, MemoryMB: srv.MemoryMB,
-		Port: srv.Port, JavaImage: srv.JavaImage, JVMFlags: srv.JVMFlags, AcceptEULA: true,
-	}
+	spec := srv.Spec()
 	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
 	defer cancel()
 	if err := a.Hub.CallAgent(ctx, srv.AgentID, protocol.MethodServerCreate, spec, nil); err != nil {
