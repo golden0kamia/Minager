@@ -4,14 +4,15 @@
 	import Slider from '#lib/components/Slider.svelte';
 	import Switch from '#lib/components/Switch.svelte';
 	import { get, patch, put, errorMessage } from '#lib/api.ts';
-	import { aikarFlags } from '#lib/format.ts';
+	import { aikarFlags, velocityFlags } from '#lib/format.ts';
 	import { backupIntervals, knownKeys, propGroups } from '#lib/properties.ts';
 	import type { Properties, Server, Status } from '#lib/types.ts';
 
 	let { server, status, onsaved }: { server: Server; status: Status; onsaved: (s: Server) => void } = $props();
 
 	// ---------- Exécution (spec du serveur) ----------
-	const memOptions = [1024, 1536, 2048, 3072, 4096, 5120, 6144, 8192, 10240, 12288, 16384, 24576, 32768];
+	const proxy = $derived(server.type === 'velocity');
+	const memOptions = [512, 1024, 1536, 2048, 3072, 4096, 5120, 6144, 8192, 10240, 12288, 16384, 24576, 32768];
 	const nearestMem = (mb: number) =>
 		memOptions.reduce((best, v, i) => (Math.abs(v - mb) < Math.abs(memOptions[best] - mb) ? i : best), 0);
 
@@ -80,7 +81,7 @@
 	}
 	$effect(() => {
 		void server.id;
-		loadProps();
+		if (!proxy) loadProps(); // pas de server.properties sur Velocity
 	});
 
 	const changed = $derived(pfile ? Object.keys(vals).filter((k) => vals[k] !== pfile!.values[k]) : []);
@@ -122,7 +123,11 @@
 		<div class="row between">
 			<label for="s-flags">Options JVM (une par ligne)</label>
 			<span class="row">
-				<button type="button" class="compact" onclick={() => (flagsText = aikarFlags.join('\n'))}>Flags Aikar</button>
+				{#if proxy}
+					<button type="button" class="compact" onclick={() => (flagsText = velocityFlags.join('\n'))}>Flags Velocity</button>
+				{:else}
+					<button type="button" class="compact" onclick={() => (flagsText = aikarFlags.join('\n'))}>Flags Aikar</button>
+				{/if}
 				<button type="button" class="compact" onclick={() => (flagsText = '')}>Vider</button>
 			</span>
 		</div>
@@ -161,6 +166,7 @@
 	</div>
 </form>
 
+{#if !proxy}
 <form class="panel form" onsubmit={saveProps}>
 	<div class="row between">
 		<span class="label">server.properties</span>
@@ -230,6 +236,7 @@
 		<p class="muted">Chargement…</p>
 	{/if}
 </form>
+{/if}
 
 <style>
 	.form {

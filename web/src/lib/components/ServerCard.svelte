@@ -21,7 +21,7 @@
 <article class="tile server">
 	<header>
 		<div class="title">
-			<a class="name" href="/servers/{server.id}">{server.name}</a>
+			<a class="name" href={server.type === 'velocity' ? '/velocity' : `/servers/${server.id}`}>{server.name}</a>
 			<StatusBadge status={live.status} title={live.message} />
 		</div>
 		<div class="value muted">

@@ -45,12 +45,20 @@ func (nopEmitter) Console(protocol.ConsoleLine) {}
 func (nopEmitter) Backup(protocol.BackupStatus) {}
 
 var (
-	reDone = regexp.MustCompile(`Done \([0-9.,]+s\)! For help`)
+	reDone = regexp.MustCompile(`Done \([0-9.,]+s\)!`) // Paper : « … For help », Velocity : rien
 	// Les versions récentes préfixent les messages système (« System chat: »).
 	reJoin  = regexp.MustCompile(`\]: (?:System chat: )?([A-Za-z0-9_]{1,16}) joined the game$`)
 	reLeave = regexp.MustCompile(`\]: (?:System chat: )?([A-Za-z0-9_]{1,16}) left the game$`)
 	reSaved = regexp.MustCompile(`\]: (?:System chat: )?Saved the (?:game|world)$`)
 	validID = regexp.MustCompile(`^[a-zA-Z0-9-]{1,64}$`)
+
+	// Velocity (log-player-connections) :
+	//   [connected player] Bob (/1.2.3.4:5678) has connected
+	//   [server connection] Bob -> lobby has connected
+	//   [connected player] Bob (/1.2.3.4:5678) has disconnected[: raison]
+	reProxyJoin   = regexp.MustCompile(`\]: \[connected player\] ([A-Za-z0-9_]{1,16}) \(.*\) has connected$`)
+	reProxyLeave  = regexp.MustCompile(`\]: \[connected player\] ([A-Za-z0-9_]{1,16}) \(.*\) has disconnected(?:: .*)?$`)
+	reProxySwitch = regexp.MustCompile(`\]: \[server connection\] ([A-Za-z0-9_]{1,16}) -> ([A-Za-z0-9_-]{1,32}) has connected$`)
 )
 
 type server struct {
@@ -66,6 +74,7 @@ type server struct {
 	console      []string
 	followCancel context.CancelFunc
 	players      map[string]bool
+	playerServer map[string]string // proxy : serveur backend de chaque joueur
 	playersKnown bool
 	maxPlayers   int
 	diskMB       float64
@@ -172,7 +181,8 @@ func (m *Manager) Load(ctx context.Context) error {
 }
 
 func (m *Manager) newServer(spec protocol.ServerSpec) *server {
-	return &server{spec: spec, dir: filepath.Join(m.serversDir, spec.ID), status: protocol.StatusStopped, players: map[string]bool{}}
+	return &server{spec: spec, dir: filepath.Join(m.serversDir, spec.ID), status: protocol.StatusStopped,
+		players: map[string]bool{}, playerServer: map[string]string{}}
 }
 
 func (m *Manager) save() error {
@@ -238,12 +248,23 @@ func (m *Manager) consoleLine(s *server, line string) {
 	if len(s.console) > consoleLines {
 		s.console = s.console[len(s.console)-consoleLines:]
 	}
-	if mm := reJoin.FindStringSubmatch(line); mm != nil {
+	proxy := protocol.IsProxy(s.spec.Type)
+	if mm := reJoin.FindStringSubmatch(line); !proxy && mm != nil {
 		s.players[mm[1]] = true
 		s.addHistory(mm[1], true)
-	} else if mm := reLeave.FindStringSubmatch(line); mm != nil {
+	} else if mm := reLeave.FindStringSubmatch(line); !proxy && mm != nil {
 		delete(s.players, mm[1])
 		s.addHistory(mm[1], false)
+	} else if mm := reProxyJoin.FindStringSubmatch(line); proxy && mm != nil {
+		s.players[mm[1]] = true
+		s.addHistory(mm[1], true)
+	} else if mm := reProxyLeave.FindStringSubmatch(line); proxy && mm != nil {
+		delete(s.players, mm[1])
+		delete(s.playerServer, mm[1])
+		s.addHistory(mm[1], false)
+	} else if mm := reProxySwitch.FindStringSubmatch(line); proxy && mm != nil {
+		s.players[mm[1]] = true
+		s.playerServer[mm[1]] = mm[2]
 	} else if s.saveWait != nil && reSaved.MatchString(line) {
 		close(s.saveWait)
 		s.saveWait = nil
@@ -309,15 +330,22 @@ func (m *Manager) install(s *server) {
 		fail(err)
 		return
 	}
-	if s.spec.AcceptEULA {
-		if err := os.WriteFile(filepath.Join(s.dir, "eula.txt"), []byte("# Acceptée via Minager\neula=true\n"), 0o644); err != nil {
+	if protocol.IsProxy(s.spec.Type) {
+		if err := writeDefaultVelocity(s); err != nil {
 			fail(err)
 			return
 		}
-	}
-	if err := writeDefaultProperties(s, m.rt.Name() == "process"); err != nil {
-		fail(err)
-		return
+	} else {
+		if s.spec.AcceptEULA {
+			if err := os.WriteFile(filepath.Join(s.dir, "eula.txt"), []byte("# Acceptée via Minager\neula=true\n"), 0o644); err != nil {
+				fail(err)
+				return
+			}
+		}
+		if err := writeDefaultProperties(s, m.rt.Name() == "process"); err != nil {
+			fail(err)
+			return
+		}
 	}
 	say("Préparation de l'environnement d'exécution (" + m.rt.Name() + ")…")
 	if err := m.rt.Prepare(ctx, s.specCopy(), s.dir); err != nil {
@@ -382,13 +410,23 @@ func (m *Manager) start(s *server) error {
 	if !fileExists(filepath.Join(s.dir, "server.jar")) {
 		return errors.New("server.jar absent : installation incomplète")
 	}
+	maxPlayers := readMaxPlayers(s.dir)
+	if protocol.IsProxy(s.spec.Type) {
+		n, err := m.prepareVelocity(s)
+		if err != nil {
+			m.setStatus(s, protocol.StatusError, err.Error())
+			return err
+		}
+		maxPlayers = n
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
 	s.mu.Lock()
 	s.wantRunning = true
 	s.players = map[string]bool{}
+	s.playerServer = map[string]string{}
 	s.playersKnown = true
-	s.maxPlayers = readMaxPlayers(s.dir)
+	s.maxPlayers = maxPlayers
 	s.startedAt = time.Now()
 	s.mu.Unlock()
 	m.setStatus(s, protocol.StatusStarting, "")
@@ -475,7 +513,11 @@ func (m *Manager) stop(s *server) error {
 		return nil
 	}
 	m.setStatus(s, protocol.StatusStopping, "")
-	if err := m.rt.SendLine(ctx, s.spec.ID, s.dir, "stop"); err != nil {
+	stopCmd := "stop"
+	if protocol.IsProxy(s.spec.Type) {
+		stopCmd = "end" // Velocity : arrêt propre du proxy
+	}
+	if err := m.rt.SendLine(ctx, s.spec.ID, s.dir, stopCmd); err != nil {
 		m.log.Warn("envoi de stop", "server", s.spec.ID, "err", err)
 	}
 	deadline := time.Now().Add(stopTimeout)

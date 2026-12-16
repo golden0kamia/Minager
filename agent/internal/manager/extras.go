@@ -126,6 +126,9 @@ func (m *Manager) Properties(id string) (protocol.Properties, error) {
 	if err != nil {
 		return protocol.Properties{}, err
 	}
+	if protocol.IsProxy(s.spec.Type) {
+		return protocol.Properties{}, errNoProperties
+	}
 	b, err := os.ReadFile(filepath.Join(s.dir, "server.properties"))
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return protocol.Properties{}, err
@@ -140,6 +143,9 @@ func (m *Manager) SetProperties(id string, values map[string]string) error {
 	s, err := m.get(id)
 	if err != nil {
 		return err
+	}
+	if protocol.IsProxy(s.spec.Type) {
+		return errNoProperties
 	}
 	p := filepath.Join(s.dir, "server.properties")
 	b, err := os.ReadFile(p)
@@ -250,6 +256,12 @@ func (m *Manager) Players(id string) (protocol.PlayersInfo, error) {
 		for name := range s.players {
 			out.Online = append(out.Online, name)
 		}
+		if protocol.IsProxy(s.spec.Type) {
+			out.Servers = make(map[string]string, len(s.playerServer))
+			for name, srv := range s.playerServer {
+				out.Servers[name] = srv
+			}
+		}
 	}
 	for i := len(s.history) - 1; i >= 0; i-- {
 		out.History = append(out.History, s.history[i])
@@ -338,6 +350,9 @@ func (m *Manager) PlayerAction(a protocol.PlayerAction) error {
 	s, err := m.get(a.ID)
 	if err != nil {
 		return err
+	}
+	if protocol.IsProxy(s.spec.Type) {
+		return errors.New("modération indisponible sur le proxy : agir sur le serveur backend")
 	}
 	s.mu.Lock()
 	running := s.status == protocol.StatusRunning
@@ -467,7 +482,8 @@ func (m *Manager) runBackup(s *server, name string, auto bool) {
 			return err
 		}
 		s.mu.Lock()
-		running := s.status == protocol.StatusRunning
+		// proxy : pas de monde à figer (save-off / save-all)
+		running := s.status == protocol.StatusRunning && !protocol.IsProxy(s.spec.Type)
 		var wait chan struct{}
 		if running {
 			wait = make(chan struct{})

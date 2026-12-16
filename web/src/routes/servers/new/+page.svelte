@@ -6,7 +6,7 @@
 	import { get, post, errorMessage } from '#lib/api.ts';
 	import { live } from '#lib/live.svelte.ts';
 	import { can } from '#lib/auth.svelte.ts';
-	import { aikarFlags, typeLabels } from '#lib/format.ts';
+	import { aikarFlags, serverTypeLabels } from '#lib/format.ts';
 	import type { Agent, Server } from '#lib/types.ts';
 
 	let agents = $state<Agent[]>([]);
@@ -125,7 +125,7 @@
 		<fieldset>
 			<legend>Type</legend>
 			<div class="choice">
-				{#each Object.entries(typeLabels) as [k, v] (k)}
+				{#each Object.entries(serverTypeLabels) as [k, v] (k)}
 					<label>
 						<input type="radio" name="type" value={k} bind:group={type} />
 						<span class="led"></span>{v}

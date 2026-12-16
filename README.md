@@ -23,7 +23,15 @@ Onglets de gestion d'un serveur :
 - **Fichiers** : explorateur confiné au dossier du serveur, éditeur texte, envoi (glisser-déposer) et téléchargement ;
 - **Sauvegardes** : archives `tar.zst` sur la machine de l'agent, à chaud (`save-off` / `save-all`), planifiées, téléchargement, restauration serveur arrêté.
 
-À venir : plugin compagnon (TPS/MSPT), historique TimescaleDB, Velocity, alertes multi-canaux, coloration syntaxique de l'éditeur.
+Onglet principal **Velocity** (proxy, un par panel) :
+
+- installation depuis l'UI (version Velocity, machine, port public) avec forwarding moderne et secret générés ;
+- démarrage / arrêt (`end`) / redémarrage, console, paramètres JVM, plugins, fichiers et sauvegardes comme un serveur ;
+- vue d'ensemble : joueurs connectés au proxy et serveur où ils se trouvent, état des serveurs du réseau ;
+- **Configuration** de `velocity.toml` : MOTD, online-mode, mode de forwarding, serveurs déclarés (ajout en un clic des serveurs Minager), liste `try` ordonnée, hôtes forcés ; rechargement à chaud (`velocity reload`) ;
+- configuration du forwarding moderne sur tous les serveurs (`config/paper-global.yml`, ou FabricProxy-Lite pour Fabric).
+
+À venir : plugin compagnon (TPS/MSPT), historique TimescaleDB, plugin minager-velocity (graphe d'interconnexions), alertes multi-canaux, coloration syntaxique de l'éditeur.
 
 ## Installation
 

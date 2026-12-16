@@ -150,7 +150,7 @@ func (p *Podman) pull(ctx context.Context, image string) error {
 func (p *Podman) Prepare(ctx context.Context, spec protocol.ServerSpec, dir string) error {
 	image := spec.JavaImage
 	if image == "" {
-		image = protocol.JavaImageFor(spec.MCVersion)
+		image = protocol.JavaImageForSpec(spec)
 	}
 	if err := p.pull(ctx, image); err != nil {
 		return err
@@ -187,6 +187,13 @@ func (p *Podman) Prepare(ctx context.Context, spec protocol.ServerSpec, dir stri
 		"resource_limits": map[string]any{
 			"memory": map[string]any{"limit": MemoryLimitBytes(spec.MemoryMB)},
 		},
+	}
+	if protocol.IsProxy(spec.Type) {
+		// Velocity : réseau de l'hôte. Il écoute directement sur le port du
+		// serveur (bind 0.0.0.0, seul service exposé à Internet) et joint les
+		// backends publiés sur l'IP privée comme n'importe quel processus local.
+		delete(body, "portmappings")
+		body["netns"] = map[string]any{"nsmode": "host"}
 	}
 	return p.simple(ctx, http.MethodPost, "/containers/create", nil, body, nil)
 }

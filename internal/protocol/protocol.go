@@ -60,6 +60,11 @@ const (
 	MethodBackupRestore = "backup.restore"
 	MethodBackupDelete  = "backup.delete"
 	MethodBackupRead    = "backup.read"
+
+	MethodVelocityConfigGet = "velocity.config.get"
+	MethodVelocityConfigSet = "velocity.config.set"
+	MethodVelocitySecret    = "velocity.secret"
+	MethodForwardingSet     = "forwarding.set"
 )
 
 // Événements agent → panel.
@@ -81,12 +86,18 @@ const (
 	ServerPaper  = "paper"
 	ServerPurpur = "purpur"
 	ServerFabric = "fabric"
+	// ServerVelocity : proxy Velocity (seul service exposé à Internet).
+	ServerVelocity = "velocity"
 )
 
 // ValidServerType indique si le type est supporté.
 func ValidServerType(t string) bool {
-	return t == ServerPaper || t == ServerPurpur || t == ServerFabric
+	return t == ServerPaper || t == ServerPurpur || t == ServerFabric || t == ServerVelocity
 }
+
+// IsProxy indique si le type est un proxy (pas de monde, pas de
+// server.properties, pas d'EULA).
+func IsProxy(t string) bool { return t == ServerVelocity }
 
 // Statuts d'un serveur.
 const (
@@ -221,6 +232,8 @@ type PlayersInfo struct {
 	Banned           []BanEntry    `json:"banned"`
 	BannedIPs        []BanEntry    `json:"banned_ips"`
 	History          []PlayerEvent `json:"history"`
+	// Servers : serveur backend de chaque joueur connecté (proxy uniquement).
+	Servers map[string]string `json:"servers,omitempty"`
 }
 
 // Actions sur les joueurs (envoyées comme commandes console).
@@ -244,6 +257,64 @@ type PlayerAction struct {
 	Action string `json:"action"`
 	Target string `json:"target"` // pseudo ou IP
 	Reason string `json:"reason,omitempty"`
+}
+
+// ---------- Velocity ----------
+
+// VelocityServer : serveur backend déclaré dans velocity.toml.
+type VelocityServer struct {
+	Name    string `json:"name"`
+	Address string `json:"address"` // hôte:port
+}
+
+// ForcedHost : nom d'hôte → serveurs à essayer.
+type ForcedHost struct {
+	Host    string   `json:"host"`
+	Servers []string `json:"servers"`
+}
+
+// VelocityConfig : réglages de velocity.toml gérés par le panel.
+type VelocityConfig struct {
+	ID              string           `json:"id"`
+	Bind            string           `json:"bind"` // géré par Minager (port du serveur)
+	MOTD            string           `json:"motd"`
+	ShowMaxPlayers  int              `json:"show_max_players"`
+	OnlineMode      bool             `json:"online_mode"`
+	ForwardingMode  string           `json:"forwarding_mode"`  // none | legacy | bungeeguard | modern
+	PingPassthrough string           `json:"ping_passthrough"` // disabled | mods | description | all
+	Servers         []VelocityServer `json:"servers"`
+	Try             []string         `json:"try"`
+	ForcedHosts     []ForcedHost     `json:"forced_hosts"`
+	SecretSet       bool             `json:"secret_set"` // forwarding.secret présent
+	Reloaded        bool             `json:"reloaded,omitempty"`
+}
+
+// VelocitySecret : secret de forwarding du proxy (forwarding.secret).
+type VelocitySecret struct {
+	Secret string `json:"secret"`
+}
+
+// Modes de forwarding Velocity.
+const (
+	ForwardingNone        = "none"
+	ForwardingLegacy      = "legacy"
+	ForwardingBungeeGuard = "bungeeguard"
+	ForwardingModern      = "modern"
+)
+
+// ForwardingParams configure un serveur backend pour le forwarding moderne
+// de Velocity (pris en compte au prochain démarrage).
+type ForwardingParams struct {
+	ID         string `json:"id"`
+	Enabled    bool   `json:"enabled"`
+	Secret     string `json:"secret"`
+	OnlineMode bool   `json:"online_mode"` // online-mode du proxy
+}
+
+// ForwardingResult : fichier modifié et remarque éventuelle.
+type ForwardingResult struct {
+	File string `json:"file"`
+	Note string `json:"note,omitempty"`
 }
 
 // ---------- Sauvegardes ----------
@@ -311,6 +382,7 @@ type Hello struct {
 	CPUs            int            `json:"cpus"`
 	MemTotalMB      int64          `json:"mem_total_mb"`
 	Runtime         string         `json:"runtime"`
+	BindAddr        string         `json:"bind_addr,omitempty"` // IP où les ports MC sont publiés
 	Servers         []ServerStatus `json:"servers"`
 }
 
@@ -367,6 +439,28 @@ type EnrollResponse struct {
 // JavaImageFor choisit une image Java adaptée à la version de Minecraft.
 func JavaImageFor(mcVersion string) string {
 	return "docker.io/library/eclipse-temurin:" + strconv.Itoa(JavaMajorFor(mcVersion)) + "-jre"
+}
+
+// JavaImageForSpec choisit l'image Java d'un serveur (version de Velocity
+// pour le proxy, de Minecraft sinon).
+func JavaImageForSpec(spec ServerSpec) string {
+	if spec.Type == ServerVelocity {
+		return "docker.io/library/eclipse-temurin:" + strconv.Itoa(VelocityJavaMajor(spec.MCVersion)) + "-jre"
+	}
+	return JavaImageFor(spec.MCVersion)
+}
+
+// VelocityJavaMajor : Velocity 4.x requiert Java 25, 3.5 Java 21, avant Java 17.
+func VelocityJavaMajor(v string) int {
+	major, minor, _ := parseMC(v)
+	switch {
+	case major >= 4:
+		return 25
+	case major == 3 && minor >= 5:
+		return 21
+	default:
+		return 17
+	}
 }
 
 // JavaMajorFor renvoie la version majeure de Java requise.

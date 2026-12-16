@@ -71,6 +71,8 @@ Le script vérifie la somme de contrôle, installe `~/.local/bin/minager-agent`,
 - Chaque serveur tourne dans un conteneur `minager-<id>` (image `eclipse-temurin:<java>-jre` selon la version MC), données sur `/data`, limite mémoire = heap + max(1 Go, 30 %). Les conteneurs survivent à un redémarrage de l'agent.
 - Les serveurs sont en `online-mode=false` : leurs ports ne doivent être joignables que depuis le réseau privé (seul Velocity est exposé à Internet).
 - Supprimer un serveur déplace ses données dans `<servers-dir>/.deleted/`.
+- Le proxy Velocity (onglet **Velocity**) tourne dans le réseau de l'hôte et écoute sur **toutes les interfaces** au port choisi : c'est le seul port à ouvrir sur Internet. Les adresses des serveurs proposées dans sa configuration utilisent le `--bind-addr` de chaque machine ; `bind` est imposé par Minager à chaque démarrage.
+- Après « Configurer tous les serveurs » (forwarding moderne), redémarrer chaque serveur. Pour Fabric, installer le mod FabricProxy-Lite dans `mods/`.
 
 ## Désinstallation
 

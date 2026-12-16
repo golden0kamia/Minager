@@ -32,13 +32,16 @@
 
 	const liveOf = (s: Server): Live => live.servers[s.id] ?? s.live;
 	const machines = $derived([...new Set(servers.map((s) => s.agent_name))].sort());
+	// le proxy Velocity en tête, puis les serveurs par nom (ordre de l'API)
 	const filtered = $derived(
-		servers.filter(
-			(s) =>
-				(!fMachine || s.agent_name === fMachine) &&
-				(!fType || s.type === fType) &&
-				(!fStatus || liveOf(s).status === fStatus)
-		)
+		servers
+			.filter(
+				(s) =>
+					(!fMachine || s.agent_name === fMachine) &&
+					(!fType || s.type === fType) &&
+					(!fStatus || liveOf(s).status === fStatus)
+			)
+			.sort((a, b) => Number(b.type === 'velocity') - Number(a.type === 'velocity'))
 	);
 	const online = $derived(servers.filter((s) => liveOf(s).status === 'running').length);
 	const pad = (n: number) => String(n).padStart(2, '0');

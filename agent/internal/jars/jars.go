@@ -1,4 +1,4 @@
-// Package jars télécharge les jars serveur Paper / Purpur / Fabric.
+// Package jars télécharge les jars serveur Paper / Purpur / Fabric et du proxy Velocity.
 package jars
 
 import (
@@ -7,7 +7,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"hash"
 	"io"
@@ -57,7 +56,7 @@ func Download(ctx context.Context, typ, version, dir string, log func(string)) e
 		want string
 	)
 	switch typ {
-	case protocol.ServerPaper:
+	case protocol.ServerPaper, protocol.ServerVelocity:
 		var b struct {
 			ID        int `json:"id"`
 			Downloads map[string]struct {
@@ -68,15 +67,16 @@ func Download(ctx context.Context, typ, version, dir string, log func(string)) e
 				} `json:"checksums"`
 			} `json:"downloads"`
 		}
-		if err := getJSON(ctx, PaperAPI+"/projects/paper/versions/"+version+"/builds/latest", &b); err != nil {
-			return fmt.Errorf("version Paper %s introuvable: %w", version, err)
+		label := map[string]string{protocol.ServerPaper: "Paper", protocol.ServerVelocity: "Velocity"}[typ]
+		if err := getJSON(ctx, PaperAPI+"/projects/"+typ+"/versions/"+version+"/builds/latest", &b); err != nil {
+			return fmt.Errorf("version %s %s introuvable: %w", label, version, err)
 		}
 		d, ok := b.Downloads["server:default"]
 		if !ok {
-			return errors.New("aucun téléchargement Paper server:default")
+			return fmt.Errorf("aucun téléchargement %s server:default", label)
 		}
 		url, h, want = d.URL, sha256.New(), d.Checksums.SHA256
-		log(fmt.Sprintf("Paper %s build %d", version, b.ID))
+		log(fmt.Sprintf("%s %s build %d", label, version, b.ID))
 	case protocol.ServerPurpur:
 		var b struct {
 			Build string `json:"build"`

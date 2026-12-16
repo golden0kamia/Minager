@@ -1,4 +1,5 @@
-// Package versions liste les versions Minecraft disponibles par type de serveur.
+// Package versions liste les versions Minecraft (ou de Velocity) disponibles
+// par type de serveur.
 package versions
 
 import (
@@ -53,6 +54,18 @@ func (l *Lister) List(ctx context.Context, typ string) ([]string, error) {
 		err = l.get(ctx, "https://fill.papermc.io/v3/projects/paper", &r)
 		for _, vs := range r.Versions {
 			list = append(list, vs...)
+		}
+	case protocol.ServerVelocity:
+		var r struct {
+			Versions map[string][]string `json:"versions"`
+		}
+		err = l.get(ctx, "https://fill.papermc.io/v3/projects/velocity", &r)
+		for _, vs := range r.Versions {
+			for _, v := range vs {
+				if Compare(v, "3") >= 0 { // 1.x : obsolète
+					list = append(list, v)
+				}
+			}
 		}
 	case protocol.ServerPurpur:
 		var r struct {

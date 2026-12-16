@@ -53,7 +53,7 @@ func (f *fakeRT) SendLine(_ context.Context, id, _, line string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.sent = append(f.sent, line)
-	if line == "stop" {
+	if line == "stop" || line == "end" {
 		f.running[id] = false
 		close(f.lines[id])
 	} else if ch := f.lines[id]; ch != nil {

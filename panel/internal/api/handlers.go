@@ -218,7 +218,7 @@ func (a *API) createServer(w http.ResponseWriter, r *http.Request) {
 	case in.JavaImage != "" && !reImage.MatchString(in.JavaImage):
 		a.fail(w, r, badRequest("image Java invalide"))
 		return
-	case !in.AcceptEULA:
+	case !in.AcceptEULA && !protocol.IsProxy(in.Type):
 		a.fail(w, r, badRequest("l'EULA Minecraft doit être acceptée"))
 		return
 	}

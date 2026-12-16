@@ -46,6 +46,7 @@
 	const links = $derived(
 		[
 			{ href: '/', label: 'Serveurs', show: true },
+			{ href: '/velocity', label: 'Velocity', show: true },
 			{ href: '/servers/new', label: 'Nouveau serveur', show: can('admin') },
 			{ href: '/admin/agents', label: 'Machines', show: true },
 			{ href: '/admin/users', label: 'Utilisateurs', show: can('admin') }

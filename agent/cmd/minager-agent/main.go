@@ -127,7 +127,11 @@ func main() {
 			fatal(log, err)
 		}
 		go m.Monitor(ctx)
-		l := &link.Link{ID: id, Manager: m, Host: hoststats.New(abs), Runtime: rt.Name(), Log: log}
+		bindAddr := *bind
+		if rt.Name() == "process" {
+			bindAddr = "127.0.0.1" // processus locaux : ports ouverts sur toutes les interfaces
+		}
+		l := &link.Link{ID: id, Manager: m, Host: hoststats.New(abs), Runtime: rt.Name(), BindAddr: bindAddr, Log: log}
 		log.Info("démarrage de l'agent", "version", link.Version, "runtime", rt.Name(), "servers_dir", abs)
 		l.Run(ctx)
 		if rt.Name() == "process" {

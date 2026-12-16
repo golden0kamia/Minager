@@ -254,6 +254,7 @@ func (a *agentHandler) HandleEvent(event string, data json.RawMessage) {
 		if err := h.store.UpdateAgentHello(context.Background(), store.Agent{
 			ID: a.id, Hostname: hello.Hostname, OS: hello.OS, Arch: hello.Arch, CPUs: hello.CPUs,
 			MemTotalMB: hello.MemTotalMB, AgentVersion: hello.AgentVersion, Runtime: hello.Runtime,
+			BindAddr: hello.BindAddr,
 		}); err != nil {
 			h.log.Error("hello agent", "agent", a.id, "err", err)
 		}

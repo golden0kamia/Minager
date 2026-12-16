@@ -42,7 +42,7 @@ export interface Server {
 	agent_id: string;
 	agent_name: string;
 	name: string;
-	type: 'paper' | 'purpur' | 'fabric';
+	type: 'paper' | 'purpur' | 'fabric' | 'velocity';
 	mc_version: string;
 	memory_mb: number;
 	port: number;
@@ -98,6 +98,61 @@ export interface PlayersInfo {
 	banned: BanEntry[];
 	banned_ips: BanEntry[];
 	history: { name: string; join: boolean; at: string }[];
+	/** Proxy : serveur backend de chaque joueur connecté. */
+	servers?: Record<string, string>;
+}
+
+export type ForwardingMode = 'none' | 'legacy' | 'bungeeguard' | 'modern';
+
+export interface VelocityServer {
+	name: string;
+	address: string;
+}
+
+export interface ForcedHost {
+	host: string;
+	servers: string[];
+}
+
+/** Réglages de velocity.toml gérés par le panel. */
+export interface VelocityConfig {
+	bind: string;
+	motd: string;
+	show_max_players: number;
+	online_mode: boolean;
+	forwarding_mode: ForwardingMode;
+	ping_passthrough: 'disabled' | 'mods' | 'description' | 'all';
+	servers: VelocityServer[];
+	try: string[];
+	forced_hosts: ForcedHost[];
+	secret_set: boolean;
+	reloaded?: boolean;
+}
+
+/** Serveur Minecraft vu depuis le proxy (nom et adresse suggérés). */
+export interface Backend {
+	id: string;
+	name: string;
+	type: Server['type'];
+	mc_version: string;
+	agent_name: string;
+	port: number;
+	proxy_name: string;
+	address: string;
+	status: Status;
+}
+
+export interface VelocityInfo {
+	server: Server | null;
+	backends: Backend[];
+}
+
+export interface ForwardingResult {
+	id: string;
+	name: string;
+	file?: string;
+	note?: string;
+	error?: string;
 }
 
 export interface BackupInfo {

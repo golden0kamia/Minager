@@ -50,7 +50,10 @@
 		error = info = '';
 		try {
 			await post(base);
-			info = status === 'running' ? 'Sauvegarde lancée (save-off / save-all, puis archivage)…' : 'Sauvegarde lancée…';
+			info =
+				status === 'running' && server.type !== 'velocity'
+					? 'Sauvegarde lancée (save-off / save-all, puis archivage)…'
+					: 'Sauvegarde lancée…';
 		} catch (e) {
 			error = errorMessage(e);
 		} finally {

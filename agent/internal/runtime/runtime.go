@@ -56,7 +56,11 @@ func JavaArgs(spec protocol.ServerSpec) []string {
 	}
 	args := []string{"java", "-Xms" + strconv.Itoa(mem) + "M", "-Xmx" + strconv.Itoa(mem) + "M"}
 	args = append(args, spec.JVMFlags...)
-	return append(args, "-jar", "server.jar", "nogui")
+	args = append(args, "-jar", "server.jar")
+	if protocol.IsProxy(spec.Type) {
+		return args // Velocity n'a pas d'interface graphique à désactiver
+	}
+	return append(args, "nogui")
 }
 
 // ContainerName renvoie le nom du conteneur d'un serveur.

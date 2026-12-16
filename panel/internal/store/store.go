@@ -122,6 +122,8 @@ func constraintMsg(c string) string {
 		return "nom d'utilisateur déjà pris"
 	case strings.Contains(c, "agent_id_port"):
 		return "port déjà utilisé sur cette machine"
+	case strings.Contains(c, "single_velocity"):
+		return "un proxy Velocity existe déjà"
 	case strings.Contains(c, "name"):
 		return "nom déjà utilisé"
 	}
@@ -286,17 +288,18 @@ type Agent struct {
 	MemTotalMB   int64      `json:"mem_total_mb"`
 	AgentVersion string     `json:"agent_version"`
 	Runtime      string     `json:"runtime"`
+	BindAddr     string     `json:"bind_addr"`
 	Enrolled     bool       `json:"enrolled"`
 	CertSerial   string     `json:"-"`
 	CreatedAt    time.Time  `json:"created_at"`
 	LastSeen     *time.Time `json:"last_seen"`
 }
 
-const agentCols = `id, name, hostname, os, arch, cpus, mem_total_mb, agent_version, runtime, COALESCE(cert_serial,''), created_at, last_seen`
+const agentCols = `id, name, hostname, os, arch, cpus, mem_total_mb, agent_version, runtime, bind_addr, COALESCE(cert_serial,''), created_at, last_seen`
 
 func scanAgent(r pgx.Row) (Agent, error) {
 	var a Agent
-	err := r.Scan(&a.ID, &a.Name, &a.Hostname, &a.OS, &a.Arch, &a.CPUs, &a.MemTotalMB, &a.AgentVersion, &a.Runtime, &a.CertSerial, &a.CreatedAt, &a.LastSeen)
+	err := r.Scan(&a.ID, &a.Name, &a.Hostname, &a.OS, &a.Arch, &a.CPUs, &a.MemTotalMB, &a.AgentVersion, &a.Runtime, &a.BindAddr, &a.CertSerial, &a.CreatedAt, &a.LastSeen)
 	a.Enrolled = a.CertSerial != ""
 	return a, err
 }
@@ -362,8 +365,8 @@ func (s *Store) GetAgent(ctx context.Context, id string) (Agent, error) {
 // UpdateAgentHello enregistre les infos envoyées par l'agent à la connexion.
 func (s *Store) UpdateAgentHello(ctx context.Context, a Agent) error {
 	_, err := s.DB.Exec(ctx, `UPDATE agents SET hostname=$2, os=$3, arch=$4, cpus=$5, mem_total_mb=$6,
-		agent_version=$7, runtime=$8, last_seen=now() WHERE id=$1`,
-		a.ID, a.Hostname, a.OS, a.Arch, a.CPUs, a.MemTotalMB, a.AgentVersion, a.Runtime)
+		agent_version=$7, runtime=$8, bind_addr=$9, last_seen=now() WHERE id=$1`,
+		a.ID, a.Hostname, a.OS, a.Arch, a.CPUs, a.MemTotalMB, a.AgentVersion, a.Runtime, a.BindAddr)
 	return err
 }
 

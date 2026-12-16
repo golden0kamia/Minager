@@ -30,7 +30,10 @@ type Link struct {
 	Manager *manager.Manager
 	Host    *hoststats.Collector
 	Runtime string
-	Log     *slog.Logger
+	// BindAddr : IP où les ports Minecraft sont publiés (adresse des
+	// backends suggérée au proxy Velocity).
+	BindAddr string
+	Log      *slog.Logger
 }
 
 // Run se connecte et se reconnecte jusqu'à l'annulation du contexte.
@@ -85,6 +88,7 @@ func (l *Link) session(ctx context.Context) error {
 		CPUs:            goruntime.NumCPU(),
 		MemTotalMB:      hoststats.MemTotalMB(),
 		Runtime:         l.Runtime,
+		BindAddr:        l.BindAddr,
 		Servers:         l.Manager.Statuses(),
 	}
 	if err := peer.NotifyWait(protocol.EventHello, hello); err != nil {
@@ -210,6 +214,18 @@ func (h *handler) HandleRequest(ctx context.Context, method string, params json.
 			return nil, err
 		}
 		return h.m.ReadBackup(p)
+	case protocol.MethodVelocityConfigSet:
+		p, err := decode[protocol.VelocityConfig](params)
+		if err != nil {
+			return nil, err
+		}
+		return h.m.SetVelocityConfig(p)
+	case protocol.MethodForwardingSet:
+		p, err := decode[protocol.ForwardingParams](params)
+		if err != nil {
+			return nil, err
+		}
+		return h.m.SetForwarding(p)
 	}
 	ref, err := decode[protocol.ServerRef](params)
 	if err != nil {
@@ -246,6 +262,11 @@ func (h *handler) HandleRequest(ctx context.Context, method string, params json.
 		return h.m.ListBackups(ref.ID)
 	case protocol.MethodBackupCreate:
 		return nil, h.m.CreateBackup(ref.ID, false)
+	case protocol.MethodVelocityConfigGet:
+		return h.m.VelocityConfig(ref.ID)
+	case protocol.MethodVelocitySecret:
+		sec, err := h.m.ForwardingSecret(ref.ID)
+		return protocol.VelocitySecret{Secret: sec}, err
 	}
 	return nil, errors.New("méthode inconnue: " + method)
 }

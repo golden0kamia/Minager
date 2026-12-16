@@ -14,6 +14,14 @@ export const statusLabels: Record<Status, string> = {
 export const typeLabels: Record<string, string> = {
 	paper: 'Paper',
 	purpur: 'Purpur',
+	fabric: 'Fabric',
+	velocity: 'Velocity'
+};
+
+/** Types proposés à la création d'un serveur Minecraft (le proxy a sa page). */
+export const serverTypeLabels: Record<string, string> = {
+	paper: 'Paper',
+	purpur: 'Purpur',
 	fabric: 'Fabric'
 };
 
@@ -65,4 +73,14 @@ export const aikarFlags = [
 	'-XX:MaxTenuringThreshold=1',
 	'-Dusing.aikars.flags=https://mcflags.emc.gs',
 	'-Daikars.new.flags=true'
+];
+
+/** Flags JVM recommandés pour Velocity (docs PaperMC). */
+export const velocityFlags = [
+	'-XX:+UseG1GC',
+	'-XX:G1HeapRegionSize=4M',
+	'-XX:+UnlockExperimentalVMOptions',
+	'-XX:+ParallelRefProcEnabled',
+	'-XX:+AlwaysPreTouch',
+	'-XX:MaxInlineLevel=15'
 ];
