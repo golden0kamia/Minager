@@ -101,9 +101,9 @@ systemctl --user restart minager-agent</pre>
 		</details>
 		<div class="row">
 			<button class="primary" onclick={() => copy(install)} aria-live="polite">
-				<Icon name={copied ? 'check' : 'copy'} size={18} />{copied ? 'Copié' : 'Copier la commande'}
+				<Icon name={copied ? 'check' : 'copy'} size={16} />{copied ? 'Copié' : 'Copier la commande'}
 			</button>
-			<button onclick={() => (token = null)}><Icon name="x" size={18} />Fermer</button>
+			<button onclick={() => (token = null)}><Icon name="x" size={16} />Fermer</button>
 		</div>
 	</section>
 {/if}
@@ -114,7 +114,7 @@ systemctl --user restart minager-agent</pre>
 			<label for="agent-name">Nouvelle machine</label>
 			<input id="agent-name" bind:value={name} placeholder="Nom (ex. node-1)" maxlength="48" required />
 		</div>
-		<button class="primary" type="submit"><Icon name="plus" size={18} />Ajouter</button>
+		<button class="primary" type="submit"><Icon name="plus" size={16} />Ajouter</button>
 	</form>
 {/if}
 
@@ -158,7 +158,7 @@ systemctl --user restart minager-agent</pre>
 			{#if can('admin')}
 				<footer>
 					<button class="compact" onclick={() => regen(a)}>
-						<Icon name="key" size={18} />{a.enrolled ? 'Ré-enrôler' : 'Nouveau jeton'}
+						<Icon name="key" size={16} />{a.enrolled ? 'Ré-enrôler' : 'Nouveau jeton'}
 					</button>
 					<span class="spacer"></span>
 					<button class="round sm" onclick={() => remove(a)} aria-label="Supprimer la machine {a.name}" title="Supprimer">
@@ -182,22 +182,22 @@ systemctl --user restart minager-agent</pre>
 	.token {
 		display: flex;
 		flex-direction: column;
-		gap: 16px;
+		gap: 10px;
 	}
 	.token h2,
 	.token p {
 		margin: 0;
 	}
 	.token pre {
-		padding: 16px 18px;
+		padding: 10px 11px;
 	}
 	.token details pre {
-		margin-top: 8px;
+		margin-top: 6px;
 	}
 	.add {
 		display: flex;
 		align-items: flex-end;
-		gap: 24px;
+		gap: 14px;
 	}
 	.add .grow {
 		flex: 1;
@@ -205,18 +205,18 @@ systemctl --user restart minager-agent</pre>
 	.agent {
 		display: flex;
 		flex-direction: column;
-		gap: 16px;
+		gap: 10px;
 	}
 	.agent header {
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		gap: 12px;
+		gap: 7px;
 		flex-wrap: wrap;
 	}
 	.agent h2 {
 		margin: 0;
-		font-size: 24px;
+		font-size: 18px;
 	}
 	.agent p {
 		margin: 0;
@@ -224,9 +224,9 @@ systemctl --user restart minager-agent</pre>
 	.state {
 		display: inline-flex;
 		align-items: center;
-		gap: 10px;
+		gap: 6px;
 		font-family: var(--mono);
-		font-size: 13px;
+		font-size: 12px;
 		letter-spacing: 0.14em;
 		text-transform: uppercase;
 		color: var(--text-muted);
@@ -234,7 +234,7 @@ systemctl --user restart minager-agent</pre>
 	.host {
 		display: flex;
 		flex-direction: column;
-		gap: 14px;
+		gap: 8px;
 	}
 	.load {
 		display: flex;
@@ -242,7 +242,7 @@ systemctl --user restart minager-agent</pre>
 		align-items: baseline;
 	}
 	.load .label {
-		font-size: 12px;
+		font-size: 11px;
 	}
 	.load .value {
 		color: var(--mustard);
@@ -250,7 +250,7 @@ systemctl --user restart minager-agent</pre>
 	footer {
 		display: flex;
 		align-items: center;
-		gap: 16px;
+		gap: 10px;
 		margin-top: auto;
 	}
 	@media (max-width: 560px) {

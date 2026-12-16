@@ -67,7 +67,7 @@
 	.who {
 		display: grid;
 		grid-template-columns: auto auto;
-		gap: 4px 16px;
+		gap: 4px 10px;
 		align-items: baseline;
 	}
 	.who .label {
@@ -84,6 +84,6 @@
 		margin-bottom: 6px;
 	}
 	.alert {
-		margin: 0 0 24px;
+		margin: 0 0 14px;
 	}
 </style>

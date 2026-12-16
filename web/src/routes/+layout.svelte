@@ -65,7 +65,7 @@
 		<header class="panel deck">
 			<a class="brand" href="/" aria-label="Minager — accueil">
 				<span class="logo" aria-hidden="true">
-					<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 18V6l7 6 7-6v12" /></svg>
+					<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 18V6l7 6 7-6v12" /></svg>
 				</span>
 				<span class="brand-text">
 					<span class="brand-name">Minager</span>
@@ -90,7 +90,7 @@
 					<span class="label">{live.connected ? 'Temps réel' : 'Hors ligne'}</span>
 				</span>
 				<a href="/account" class="btn compact user" aria-current={page.url.pathname === '/account' ? 'page' : undefined}>
-					<Icon name="user" size={18} />
+					<Icon name="user" size={16} />
 					<span class="user-text">{auth.user.username}<span class="value muted">{roleLabels[auth.user.role]}</span></span>
 				</a>
 				<button
@@ -130,23 +130,23 @@
 	.deck {
 		display: flex;
 		align-items: center;
-		gap: 16px 24px;
-		padding: 16px 20px 16px 16px;
+		gap: 10px 14px;
+		padding: 10px 12px 10px 10px;
 		flex-wrap: nowrap;
 	}
 	.brand {
 		display: flex;
 		align-items: center;
-		gap: 14px;
+		gap: 8px;
 		color: var(--text);
 		text-decoration: none;
-		min-height: 44px;
+		min-height: 36px;
 	}
 	.logo {
 		display: grid;
 		place-items: center;
-		width: 52px;
-		height: 52px;
+		width: 36px;
+		height: 36px;
 		border-radius: 50%;
 		background: var(--screen);
 		color: var(--accent);
@@ -155,52 +155,52 @@
 	.brand-text {
 		display: flex;
 		flex-direction: column;
-		gap: 6px;
+		gap: 4px;
 	}
 	.brand-name {
-		font-size: 24px;
+		font-size: 18px;
 		line-height: 1;
 		letter-spacing: 0.04em;
 	}
 	.brand .stripes {
-		width: 56px;
+		width: 40px;
 		gap: 2px;
 	}
 	.brand .stripes > span {
-		height: 3px;
+		height: 2px;
 	}
 	.links {
 		display: flex;
 		align-items: center;
-		gap: 16px;
+		gap: 10px;
 		flex: 1;
 	}
 	.tools {
 		display: flex;
 		align-items: center;
-		gap: 16px;
+		gap: 10px;
 	}
 	.conn {
 		display: inline-flex;
 		align-items: center;
-		gap: 10px;
+		gap: 6px;
 	}
 	.conn .label {
-		font-size: 12px;
+		font-size: 11px;
 		white-space: nowrap;
 	}
 	.user {
 		text-transform: none;
 		letter-spacing: 0;
-		font-size: 15px;
+		font-size: 13px;
 	}
 	.user-text {
 		display: inline-flex;
 		align-items: baseline;
-		gap: 10px;
+		gap: 6px;
 	}
 	.user-text .value {
-		font-size: 12px;
+		font-size: 11px;
 	}
 	.burger {
 		display: none;
@@ -225,7 +225,7 @@
 			flex-basis: 100%;
 			flex-direction: column;
 			align-items: stretch;
-			padding: 8px 4px 4px;
+			padding: 6px 4px 4px;
 		}
 		.links.open {
 			display: flex;
@@ -237,10 +237,10 @@
 			display: none;
 		}
 		.tools {
-			gap: 12px;
+			gap: 7px;
 		}
 		.user {
-			width: 44px;
+			width: 32px;
 			padding: 0;
 			border-radius: 50%;
 			box-shadow: var(--relief-sm);

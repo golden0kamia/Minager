@@ -63,7 +63,7 @@
 		<span class="label">En ligne</span>
 	</div>
 	<span class="spacer"></span>
-	{#if can('admin')}<a class="btn primary" href="/servers/new"><Icon name="plus" size={18} />Nouveau serveur</a>{/if}
+	{#if can('admin')}<a class="btn primary" href="/servers/new"><Icon name="plus" size={16} />Nouveau serveur</a>{/if}
 </div>
 
 {#if error}<p class="alert"><span class="led rec"></span><span>{error}</span></p>{/if}
@@ -122,12 +122,12 @@
 	.counter {
 		display: inline-flex;
 		align-items: center;
-		gap: 14px;
-		padding: 12px 20px;
+		gap: 8px;
+		padding: 7px 12px;
 	}
 	.digits {
 		font-family: var(--mono);
-		font-size: 28px;
+		font-size: 22px;
 		line-height: 1;
 		color: var(--mustard);
 		letter-spacing: 0.06em;
@@ -137,7 +137,7 @@
 		margin: 0 2px;
 	}
 	.counter .label {
-		font-size: 12px;
+		font-size: 11px;
 	}
 	.alert {
 		margin: 0;
@@ -145,15 +145,15 @@
 	.filters {
 		display: grid;
 		grid-template-columns: repeat(3, minmax(0, 240px));
-		gap: 24px;
+		gap: 14px;
 	}
 	.empty {
 		display: flex;
 		flex-direction: column;
 		align-items: center;
 		text-align: center;
-		gap: 16px;
-		padding: 56px 28px;
+		gap: 10px;
+		padding: 34px 17px;
 	}
 	.empty h2 {
 		margin: 0;
@@ -161,7 +161,7 @@
 	@media (max-width: 640px) {
 		.filters {
 			grid-template-columns: 1fr;
-			gap: 16px;
+			gap: 10px;
 		}
 	}
 </style>

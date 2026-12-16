@@ -99,7 +99,7 @@
 				{#each Object.entries(roleLabels) as [k, v] (k)}<option value={k}>{v}</option>{/each}
 			</select>
 		</div>
-		<button class="primary" type="submit"><Icon name="plus" size={18} />Créer</button>
+		<button class="primary" type="submit"><Icon name="plus" size={16} />Créer</button>
 	</form>
 
 	<section class="panel">
@@ -167,7 +167,7 @@
 	.add {
 		display: grid;
 		grid-template-columns: 1fr 1fr minmax(180px, 0.7fr) auto;
-		gap: 24px;
+		gap: 14px;
 		align-items: end;
 	}
 	.add label {
@@ -178,7 +178,7 @@
 		min-width: 180px;
 	}
 	.uname {
-		font-size: 17px;
+		font-size: 15px;
 	}
 	.actions {
 		text-align: right;
@@ -188,7 +188,7 @@
 		display: inline-flex;
 	}
 	.actions button + button {
-		margin-left: 16px;
+		margin-left: 10px;
 	}
 	p.muted {
 		margin: 0;

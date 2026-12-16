@@ -192,7 +192,7 @@
 		margin-bottom: 6px;
 	}
 	.alert {
-		margin: 0 0 24px;
+		margin: 0 0 14px;
 	}
 	.form {
 		max-width: 820px;
@@ -200,25 +200,25 @@
 	.cols.two {
 		display: grid;
 		grid-template-columns: 1fr 1fr;
-		gap: 0 28px;
+		gap: 0 17px;
 	}
 	.hint {
-		margin: 10px 0 0;
+		margin: 6px 0 0;
 	}
 	.options {
 		display: flex;
 		flex-direction: column;
 		gap: 4px;
-		margin-bottom: 24px;
+		margin-bottom: 14px;
 	}
 	.options :global(.switch-row:last-child) {
 		margin-bottom: 0;
 	}
 	.notice {
-		margin-bottom: 28px;
+		margin-bottom: 17px;
 	}
 	.actions {
-		gap: 24px;
+		gap: 14px;
 	}
 	@media (max-width: 640px) {
 		.cols.two {

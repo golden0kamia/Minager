@@ -84,12 +84,12 @@
 	.head {
 		display: flex;
 		align-items: center;
-		gap: 20px;
-		margin-bottom: 32px;
-		padding: 20px 22px;
+		gap: 12px;
+		margin-bottom: 19px;
+		padding: 12px 13px;
 	}
 	.head h1 {
-		font-size: 40px;
+		font-size: 30px;
 		color: var(--scr-text);
 	}
 	.head .label {
@@ -101,15 +101,15 @@
 		align-self: flex-start;
 	}
 	.alert {
-		margin: 0 0 24px;
+		margin: 0 0 14px;
 	}
 	.submit {
 		width: 100%;
-		margin-top: 8px;
+		margin-top: 6px;
 	}
 	@media (max-width: 860px) {
 		.head h1 {
-			font-size: 30px;
+			font-size: 24px;
 		}
 	}
 </style>

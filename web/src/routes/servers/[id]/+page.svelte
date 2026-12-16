@@ -90,7 +90,7 @@
 {#if notFound}
 	<section class="panel">
 		<h2>Serveur introuvable</h2>
-		<a class="btn" href="/"><Icon name="arrowLeft" size={18} />Retour</a>
+		<a class="btn" href="/"><Icon name="arrowLeft" size={16} />Retour</a>
 	</section>
 {:else if !server}
 	{#if error}<p class="alert"><span class="led rec"></span><span>{error}</span></p>{:else}<p class="muted">Chargement…</p>{/if}
@@ -115,7 +115,7 @@
 						disabled={running ? busy && lv.status !== 'starting' : busy}
 						onclick={() => act(running ? 'stop' : 'start')}
 					>
-						<Icon name="power" size={26} />
+						<Icon name="power" size={22} />
 					</button>
 					<span class="label" aria-hidden="true">{running ? 'Arrêter' : 'Démarrer'}</span>
 				</div>
@@ -242,13 +242,13 @@
 		flex-wrap: wrap;
 		align-items: center;
 		justify-content: space-between;
-		gap: 28px 40px;
+		gap: 17px 24px;
 	}
 	.info {
 		display: flex;
 		flex-direction: column;
 		align-items: flex-start;
-		gap: 10px;
+		gap: 6px;
 		min-width: 0;
 	}
 	.info .stripes {
@@ -266,8 +266,8 @@
 	.tabs {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 16px;
-		margin-top: -8px;
+		gap: 10px;
+		margin-top: -6px;
 	}
 	.tabs-mobile {
 		display: none;
@@ -279,7 +279,7 @@
 		.hero .controls {
 			width: 100%;
 			justify-content: space-between;
-			gap: 12px;
+			gap: 7px;
 		}
 	}
 	.tiles {
@@ -288,24 +288,24 @@
 	.tile {
 		display: flex;
 		flex-direction: column;
-		gap: 14px;
+		gap: 8px;
 	}
 	.tile .screen {
 		display: flex;
 		flex-direction: column;
-		gap: 12px;
+		gap: 7px;
 		flex: 1;
 	}
 	.big {
 		font-family: var(--mono);
-		font-size: 24px;
+		font-size: 18px;
 		line-height: 1.15;
 		color: var(--mustard);
 	}
 	.io {
 		display: grid;
 		grid-template-columns: auto 1fr;
-		gap: 6px 16px;
+		gap: 6px 10px;
 		align-items: baseline;
 		margin-top: auto;
 	}
@@ -316,17 +316,17 @@
 		text-align: right;
 	}
 	.note {
-		margin: -16px 0 0;
+		margin: -10px 0 0;
 	}
 	.cfg {
 		display: grid;
 		grid-template-columns: max-content 1fr;
-		gap: 14px 28px;
-		margin: 20px 0 0;
+		gap: 8px 17px;
+		margin: 12px 0 0;
 		align-items: baseline;
 	}
 	.cfg dt {
-		font-size: 12px;
+		font-size: 11px;
 	}
 	.cfg dd {
 		margin: 0;
@@ -338,7 +338,7 @@
 			gap: 4px;
 		}
 		.cfg dd {
-			margin-bottom: 12px;
+			margin-bottom: 7px;
 		}
 	}
 </style>

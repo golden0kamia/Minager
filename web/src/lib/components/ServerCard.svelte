@@ -90,7 +90,7 @@
 			{/if}
 		{/if}
 		<span class="spacer"></span>
-		<a class="btn compact" href="/servers/{server.id}?tab=console"><Icon name="terminal" size={18} />Console</a>
+		<a class="btn compact" href="/servers/{server.id}?tab=console"><Icon name="terminal" size={16} />Console</a>
 	</footer>
 </article>
 
@@ -98,7 +98,7 @@
 	.server {
 		display: flex;
 		flex-direction: column;
-		gap: 24px;
+		gap: 14px;
 	}
 	header {
 		display: flex;
@@ -109,11 +109,11 @@
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		gap: 12px;
+		gap: 7px;
 		flex-wrap: wrap;
 	}
 	.name {
-		font-size: 24px;
+		font-size: 18px;
 		line-height: 1.1;
 		color: var(--text);
 		text-decoration: none;
@@ -124,12 +124,12 @@
 	.readout {
 		display: flex;
 		flex-direction: column;
-		gap: 16px;
+		gap: 10px;
 	}
 	.stats {
 		display: grid;
 		grid-template-columns: repeat(3, 1fr);
-		gap: 12px;
+		gap: 7px;
 		margin: 0;
 	}
 	.stats .label {
@@ -138,7 +138,7 @@
 	dd {
 		margin: 4px 0 0;
 		font-family: var(--mono);
-		font-size: 20px;
+		font-size: 17px;
 		line-height: 1.1;
 		color: var(--mustard);
 		white-space: nowrap;
@@ -149,7 +149,7 @@
 	footer {
 		display: flex;
 		align-items: center;
-		gap: 20px;
+		gap: 12px;
 		margin-top: auto;
 	}
 </style>

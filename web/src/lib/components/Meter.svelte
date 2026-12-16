@@ -40,16 +40,16 @@
 	.meter {
 		display: flex;
 		flex-direction: column;
-		gap: 8px;
+		gap: 6px;
 	}
 	.head {
 		display: flex;
 		justify-content: space-between;
 		align-items: baseline;
-		gap: 12px;
+		gap: 7px;
 	}
 	.head .label {
-		font-size: 12px;
+		font-size: 11px;
 	}
 	.value {
 		color: var(--scr-text);
@@ -57,8 +57,8 @@
 	}
 	.segs {
 		display: flex;
-		gap: 3px;
-		height: 14px;
+		gap: 2px;
+		height: 9px;
 	}
 	.seg {
 		flex: 1;

@@ -172,11 +172,11 @@
 	.console {
 		display: flex;
 		flex-direction: column;
-		gap: 24px;
+		gap: 14px;
 	}
 	.term-screen {
 		position: relative;
-		padding: 28px 18px 16px;
+		padding: 17px 11px 10px;
 	}
 	.term-screen .stripes {
 		position: absolute;
@@ -196,7 +196,7 @@
 		position: relative;
 		display: flex;
 		align-items: center;
-		gap: 16px;
+		gap: 10px;
 	}
 	.prompt {
 		position: absolute;
@@ -205,8 +205,8 @@
 		pointer-events: none;
 	}
 	form input {
-		padding-left: 36px;
-		font-size: 14px;
+		padding-left: 22px;
+		font-size: 13px;
 	}
 	.alert {
 		margin: 0;

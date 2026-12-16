@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 
-	// Interrupteur 64×32 : piste en creux, pastille sarcelle à droite quand activé.
+	// Interrupteur 48×24 (zone cliquable 36 px, 44 px au tactile) : piste en creux, pastille sarcelle à droite quand activé.
 	let {
 		id,
 		checked = $bindable(false),
@@ -31,22 +31,22 @@
 	.switch-row {
 		display: flex;
 		align-items: center;
-		gap: 16px;
-		margin-bottom: 12px;
+		gap: 10px;
+		margin-bottom: 6px;
 	}
 	label {
 		margin: 0;
 		font-family: var(--font);
-		font-size: 16px;
+		font-size: 14px;
 		letter-spacing: 0;
 		text-transform: none;
 		color: var(--text);
 		cursor: pointer;
 	}
 	.switch {
-		width: 64px;
-		min-height: 44px;
-		height: 44px;
+		width: 48px;
+		min-height: 36px;
+		height: 36px;
 		padding: 0;
 		background: transparent;
 		box-shadow: none;
@@ -60,17 +60,17 @@
 	.track {
 		position: relative;
 		display: block;
-		width: 64px;
-		height: 32px;
-		border-radius: 16px;
+		width: 48px;
+		height: 24px;
+		border-radius: 12px;
 		box-shadow: var(--hollow);
 	}
 	.knob {
 		position: absolute;
-		top: 4px;
-		left: 4px;
-		width: 24px;
-		height: 24px;
+		top: 3px;
+		left: 3px;
+		width: 18px;
+		height: 18px;
 		border-radius: 50%;
 		background: var(--led-off);
 		box-shadow: var(--relief-sm);
@@ -79,8 +79,14 @@
 			background var(--ease);
 	}
 	.on .knob {
-		transform: translateX(32px);
+		transform: translateX(24px);
 		background: var(--teal);
 		box-shadow: 0 0 8px var(--teal);
+	}
+	@media (pointer: coarse) {
+		.switch {
+			min-height: 44px;
+			height: 44px;
+		}
 	}
 </style>

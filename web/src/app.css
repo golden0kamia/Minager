@@ -77,23 +77,25 @@
 	--font: 'Share Tech', 'Segoe UI', system-ui, sans-serif;
 	--mono: 'Share Tech Mono', ui-monospace, Menlo, monospace;
 
-	--relief-panel: 10px 10px 24px var(--shadow-dark), -10px -10px 24px var(--shadow-light);
-	--relief-lg: 7px 7px 16px var(--shadow-dark), -7px -7px 16px var(--shadow-light);
-	--relief: 5px 5px 12px var(--shadow-dark), -5px -5px 12px var(--shadow-light);
-	--relief-sm: 4px 4px 8px var(--shadow-dark), -4px -4px 8px var(--shadow-light);
-	--hollow: inset 4px 4px 10px var(--inset-dark), inset -4px -4px 10px var(--inset-light);
-	--hollow-lg: inset 6px 6px 14px var(--shadow-dark), inset -6px -6px 14px var(--shadow-light);
-	--pressed-accent: inset 5px 5px 12px rgba(46, 42, 36, 0.35), inset -4px -4px 10px rgba(255, 255, 255, 0.3);
-	--screen-shadow: inset 4px 4px 10px rgba(0, 0, 0, 0.5), var(--relief);
+	/* Amplitude de relief réduite (~ moitié des valeurs de référence de la spec). */
+	--relief-panel: 5px 5px 12px var(--shadow-dark), -5px -5px 12px var(--shadow-light);
+	--relief-lg: 4px 4px 9px var(--shadow-dark), -4px -4px 9px var(--shadow-light);
+	--relief: 3px 3px 7px var(--shadow-dark), -3px -3px 7px var(--shadow-light);
+	--relief-sm: 2px 2px 5px var(--shadow-dark), -2px -2px 5px var(--shadow-light);
+	--hollow: inset 2px 2px 5px var(--inset-dark), inset -2px -2px 5px var(--inset-light);
+	--hollow-lg: inset 3px 3px 8px var(--shadow-dark), inset -3px -3px 8px var(--shadow-light);
+	--pressed-accent: inset 3px 3px 7px rgba(46, 42, 36, 0.35), inset -2px -2px 6px rgba(255, 255, 255, 0.3);
+	--screen-shadow: inset 2px 2px 6px rgba(0, 0, 0, 0.5), var(--relief);
 
-	--r-panel: 28px;
-	--r-tile: 18px;
-	--r-screen: 16px;
-	--r-btn: 14px;
-	--r-track: 6px;
+	--r-panel: 20px;
+	--r-tile: 14px;
+	--r-screen: 12px;
+	--r-btn: 10px;
+	--r-track: 4px;
 
-	--page-pad: 64px;
-	--gap: 40px;
+	--page-pad: 32px;
+	--btn-h: 38px; /* 44 px sur écran tactile, voir plus bas */
+	--gap: 20px;
 	--ease: 0.18s ease;
 }
 
@@ -109,7 +111,7 @@ body {
 	margin: 0;
 	background: var(--surface);
 	color: var(--text);
-	font: 400 16px/1.5 var(--font);
+	font: 400 15px/1.45 var(--font);
 	font-synthesis: none;
 	-webkit-font-smoothing: antialiased;
 }
@@ -127,22 +129,22 @@ legend {
 }
 
 h1 {
-	font-size: 52px;
+	font-size: 34px;
 	line-height: 1.1;
 	margin: 0;
 }
 h2 {
-	font-size: 26px;
+	font-size: 20px;
 	line-height: 1.1;
-	margin: 0 0 20px;
+	margin: 0 0 12px;
 }
 h3 {
-	font-size: 18px;
+	font-size: 16px;
 	line-height: 1.2;
-	margin: 0 0 12px;
+	margin: 0 0 8px;
 }
 p {
-	margin: 0 0 12px;
+	margin: 0 0 8px;
 }
 
 a {
@@ -174,31 +176,31 @@ label,
 legend {
 	display: block;
 	font-family: var(--mono);
-	font-size: 13px;
+	font-size: 11px;
 	line-height: 1.4;
-	letter-spacing: 0.14em;
+	letter-spacing: 0.12em;
 	text-transform: uppercase;
 	color: var(--text-muted);
 }
 label {
-	margin-bottom: 10px;
+	margin-bottom: 6px;
 }
 
 .muted {
 	color: var(--text-muted);
 }
 .small {
-	font-size: 15px;
+	font-size: 13px;
 }
 .value {
 	font-family: var(--mono);
-	font-size: 13px;
+	font-size: 12px;
 	letter-spacing: 0.04em;
 }
 
 /* ---------- Mise en page ---------- */
 .container {
-	max-width: 1360px;
+	max-width: 1400px;
 	margin: 0 auto;
 	padding: var(--page-pad);
 }
@@ -212,12 +214,12 @@ main.container {
 .grid {
 	display: grid;
 	gap: var(--gap);
-	grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+	grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
 }
 
 .row {
 	display: flex;
-	gap: 16px;
+	gap: 10px;
 	align-items: center;
 	flex-wrap: wrap;
 }
@@ -229,7 +231,7 @@ main.container {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: flex-end;
-	gap: 16px 28px;
+	gap: 10px 20px;
 }
 
 /* ---------- Volumes ---------- */
@@ -238,18 +240,18 @@ main.container {
 	background: var(--surface);
 	border-radius: var(--r-panel);
 	box-shadow: var(--relief-panel);
-	padding: 28px;
+	padding: 18px;
 }
 .tile {
 	background: var(--surface);
 	border-radius: var(--r-tile);
 	box-shadow: var(--relief-panel);
-	padding: 24px;
+	padding: 14px;
 }
 .well {
 	border-radius: var(--r-tile);
 	box-shadow: var(--hollow-lg);
-	padding: 20px;
+	padding: 12px;
 }
 
 /* Écran encastré */
@@ -258,7 +260,7 @@ main.container {
 	color: var(--scr-text);
 	border-radius: var(--r-screen);
 	box-shadow: var(--screen-shadow);
-	padding: 16px 18px;
+	padding: 10px 12px;
 }
 .screen .label,
 .screen label {
@@ -275,13 +277,13 @@ main.container {
 .stripes {
 	display: flex;
 	flex-direction: column;
-	gap: 4px;
-	width: 64px;
+	gap: 3px;
+	width: 44px;
 	flex: none;
 }
 .stripes > span {
-	height: 6px;
-	border-radius: 3px;
+	height: 4px;
+	border-radius: 2px;
 	background: var(--accent);
 }
 .stripes > span:nth-child(2) {
@@ -298,8 +300,8 @@ main.container {
 /* ---------- Voyants ---------- */
 .led {
 	display: inline-block;
-	width: 12px;
-	height: 12px;
+	width: 9px;
+	height: 9px;
 	border-radius: 50%;
 	flex: none;
 	background: var(--led-off);
@@ -342,15 +344,15 @@ button,
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	gap: 10px;
-	min-height: 48px;
-	padding: 0 20px;
+	gap: 8px;
+	min-height: var(--btn-h);
+	padding: 0 14px;
 	border: 0;
 	border-radius: var(--r-btn);
 	background: var(--surface);
 	color: var(--text);
 	box-shadow: var(--relief);
-	font: 400 15px/1 var(--font);
+	font: 400 13px/1 var(--font);
 	text-transform: uppercase;
 	letter-spacing: 0.06em;
 	text-decoration: none;
@@ -383,17 +385,17 @@ button:disabled {
 }
 button.compact,
 .btn.compact {
-	min-height: 44px;
-	padding: 0 16px;
-	font-size: 14px;
+	min-height: 32px;
+	padding: 0 10px;
+	font-size: 12px;
 }
 /* Action principale / destructrice : petite bande de signal */
 button.primary::before,
 .btn.primary::before,
 button.danger::before {
 	content: '';
-	width: 4px;
-	height: 18px;
+	width: 3px;
+	height: 14px;
 	border-radius: 2px;
 	background: var(--accent);
 	flex: none;
@@ -409,8 +411,8 @@ button:disabled.danger::before {
 /* Bouton rond (icône seule : aria-label obligatoire) */
 button.round,
 .btn.round {
-	width: 52px;
-	height: 52px;
+	width: 38px;
+	height: 38px;
 	min-height: 0;
 	padding: 0;
 	border-radius: 50%;
@@ -418,18 +420,18 @@ button.round,
 }
 button.round.sm,
 .btn.round.sm {
-	width: 44px;
-	height: 44px;
+	width: 32px;
+	height: 32px;
 	box-shadow: var(--relief-sm);
 }
 button.round.sm:active:not(:disabled),
 button.round.sm[aria-pressed='true'] {
 	box-shadow: var(--hollow);
 }
-/* Bouton principal 72 px : rempli d'accent et enfoncé quand actif */
+/* Bouton principal : rempli d'accent et enfoncé quand actif */
 button.round.main {
-	width: 72px;
-	height: 72px;
+	width: 52px;
+	height: 52px;
 	box-shadow: var(--relief-lg);
 }
 button.round.main.on {
@@ -451,17 +453,17 @@ button.round.main:disabled.on {
 .controls {
 	display: flex;
 	align-items: flex-end;
-	gap: 24px;
+	gap: 14px;
 	flex-wrap: wrap;
 }
 .control {
 	display: flex;
 	flex-direction: column;
 	align-items: center;
-	gap: 10px;
+	gap: 6px;
 }
 .control .label {
-	font-size: 12px;
+	font-size: 10px;
 	letter-spacing: 0.12em;
 }
 
@@ -471,17 +473,17 @@ select,
 textarea {
 	display: block;
 	width: 100%;
-	min-height: 48px;
-	padding: 0 16px;
+	min-height: var(--btn-h);
+	padding: 0 12px;
 	border: 0;
 	border-radius: var(--r-btn);
 	background: var(--surface);
 	color: var(--text);
 	box-shadow: var(--hollow);
-	font: 400 16px/1.5 var(--font);
+	font: 400 14px/1.4 var(--font);
 }
 textarea {
-	padding: 12px 16px;
+	padding: 8px 12px;
 }
 input::placeholder,
 textarea::placeholder {
@@ -501,11 +503,11 @@ select:disabled {
 }
 select {
 	appearance: none;
-	padding-right: 44px;
+	padding-right: 34px;
 	background-image: var(--chevron);
 	background-repeat: no-repeat;
-	background-position: right 14px center;
-	background-size: 18px;
+	background-position: right 10px center;
+	background-size: 16px;
 	cursor: pointer;
 }
 select option {
@@ -514,17 +516,17 @@ select option {
 }
 
 .field {
-	margin-bottom: 24px;
+	margin-bottom: 14px;
 }
 fieldset {
 	border: 0;
 	padding: 0;
-	margin: 0 0 24px;
+	margin: 0 0 14px;
 	min-width: 0;
 }
 legend {
 	padding: 0;
-	margin-bottom: 10px;
+	margin-bottom: 6px;
 }
 
 /* Visuellement masqué, accessible */
@@ -544,20 +546,20 @@ legend {
 .choice {
 	display: flex;
 	flex-wrap: wrap;
-	gap: 16px;
-	padding: 4px;
+	gap: 10px;
+	padding: 3px;
 }
 .choice label {
 	position: relative;
 	display: inline-flex;
 	align-items: center;
-	gap: 12px;
-	min-height: 48px;
-	padding: 0 20px;
+	gap: 8px;
+	min-height: var(--btn-h);
+	padding: 0 14px;
 	margin: 0;
 	border-radius: var(--r-btn);
 	box-shadow: var(--relief);
-	font: 400 15px/1 var(--font);
+	font: 400 13px/1 var(--font);
 	letter-spacing: 0.06em;
 	color: var(--text);
 	cursor: pointer;
@@ -590,7 +592,7 @@ legend {
 
 /* ---------- Pistes ---------- */
 .progress {
-	height: 12px;
+	height: 8px;
 	border-radius: var(--r-track);
 	box-shadow: var(--hollow);
 	overflow: hidden;
@@ -606,9 +608,9 @@ legend {
 /* ---------- Messages ---------- */
 .alert {
 	display: flex;
-	gap: 14px;
+	gap: 10px;
 	align-items: baseline;
-	padding: 16px 20px;
+	padding: 10px 14px;
 	border-radius: var(--r-tile);
 	box-shadow: var(--hollow);
 	color: var(--text);
@@ -624,19 +626,19 @@ legend {
 table {
 	width: 100%;
 	border-collapse: separate;
-	border-spacing: 0 8px;
+	border-spacing: 0 4px;
 }
 th {
 	text-align: left;
-	padding: 0 16px 4px;
+	padding: 0 10px 2px;
 	font-family: var(--mono);
-	font-size: 13px;
+	font-size: 11px;
 	letter-spacing: 0.14em;
 	text-transform: uppercase;
 	color: var(--text-muted);
 }
 td {
-	padding: 10px 16px;
+	padding: 4px 10px;
 	vertical-align: middle;
 }
 .table-wrap {
@@ -646,8 +648,8 @@ td {
 pre {
 	margin: 0;
 	font-family: var(--mono);
-	font-size: 13px;
-	line-height: 1.6;
+	font-size: 12px;
+	line-height: 1.5;
 	overflow-x: auto;
 	white-space: pre-wrap;
 	word-break: break-all;
@@ -655,11 +657,11 @@ pre {
 
 details summary {
 	cursor: pointer;
-	min-height: 44px;
+	min-height: 32px;
 	display: flex;
 	align-items: center;
 	font-family: var(--mono);
-	font-size: 13px;
+	font-size: 11px;
 	letter-spacing: 0.14em;
 	text-transform: uppercase;
 	color: var(--text-muted);
@@ -668,21 +670,21 @@ details summary {
 /* ---------- Mobile : panneaux empilés ---------- */
 @media (max-width: 860px) {
 	:root {
-		--page-pad: 24px;
-		--gap: 32px;
+		--page-pad: 14px;
+		--gap: 16px;
 	}
 	h1 {
-		font-size: 30px;
+		font-size: 26px;
 	}
 	h2 {
-		font-size: 22px;
+		font-size: 18px;
 	}
 	.panel,
 	.card {
-		padding: 22px;
+		padding: 14px;
 	}
 	.tile {
-		padding: 20px;
+		padding: 12px;
 	}
 	.grid {
 		grid-template-columns: 1fr;
@@ -691,6 +693,24 @@ details summary {
 @media (max-width: 640px) {
 	.hide-mobile {
 		display: none !important;
+	}
+}
+
+/* Écran tactile : cibles d'au moins 44 px */
+@media (pointer: coarse) {
+	:root {
+		--btn-h: 44px;
+	}
+	button.round,
+	.btn.round,
+	button.round.sm,
+	.btn.round.sm {
+		width: 44px;
+		height: 44px;
+	}
+	button.compact,
+	.btn.compact {
+		min-height: 44px;
 	}
 }
 
