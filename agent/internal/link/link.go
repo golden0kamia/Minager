@@ -111,28 +111,108 @@ type emitter struct{ p *protocol.Peer }
 func (e *emitter) Status(s protocol.ServerStatus) { _ = e.p.NotifyWait(protocol.EventServerStatus, s) }
 func (e *emitter) Stats(s protocol.ServerStats)   { _ = e.p.Notify(protocol.EventServerStats, s) }
 func (e *emitter) Console(c protocol.ConsoleLine) { _ = e.p.Notify(protocol.EventConsoleLine, c) }
+func (e *emitter) Backup(b protocol.BackupStatus) { _ = e.p.NotifyWait(protocol.EventBackupStatus, b) }
 
 type handler struct{ m *manager.Manager }
 
 func (h *handler) HandleEvent(string, json.RawMessage) {}
 
+// decode décode les paramètres d'une requête.
+func decode[T any](params json.RawMessage) (T, error) {
+	var v T
+	err := json.Unmarshal(params, &v)
+	return v, err
+}
+
 func (h *handler) HandleRequest(ctx context.Context, method string, params json.RawMessage) (any, error) {
-	var ref protocol.ServerRef
 	switch method {
 	case protocol.MethodServerCreate:
-		var spec protocol.ServerSpec
-		if err := json.Unmarshal(params, &spec); err != nil {
+		spec, err := decode[protocol.ServerSpec](params)
+		if err != nil {
 			return nil, err
 		}
 		return nil, h.m.Create(spec)
+	case protocol.MethodServerUpdate:
+		spec, err := decode[protocol.ServerSpec](params)
+		if err != nil {
+			return nil, err
+		}
+		return nil, h.m.Update(spec)
 	case protocol.MethodServerCommand:
-		var p protocol.CommandParams
-		if err := json.Unmarshal(params, &p); err != nil {
+		p, err := decode[protocol.CommandParams](params)
+		if err != nil {
 			return nil, err
 		}
 		return nil, h.m.Command(p.ID, p.Command)
+	case protocol.MethodFilesList:
+		p, err := decode[protocol.FilePath](params)
+		if err != nil {
+			return nil, err
+		}
+		return h.m.ListFiles(p.ID, p.Path)
+	case protocol.MethodFilesRead:
+		p, err := decode[protocol.FileReadParams](params)
+		if err != nil {
+			return nil, err
+		}
+		return h.m.ReadFile(p)
+	case protocol.MethodFilesWrite:
+		p, err := decode[protocol.FileWriteParams](params)
+		if err != nil {
+			return nil, err
+		}
+		return nil, h.m.WriteFile(p)
+	case protocol.MethodFilesMkdir:
+		p, err := decode[protocol.FilePath](params)
+		if err != nil {
+			return nil, err
+		}
+		return nil, h.m.Mkdir(p.ID, p.Path)
+	case protocol.MethodFilesDelete:
+		p, err := decode[protocol.FilePath](params)
+		if err != nil {
+			return nil, err
+		}
+		return nil, h.m.DeleteFile(p.ID, p.Path)
+	case protocol.MethodFilesRename:
+		p, err := decode[protocol.FileRenameParams](params)
+		if err != nil {
+			return nil, err
+		}
+		return nil, h.m.RenameFile(p.ID, p.From, p.To)
+	case protocol.MethodPropertiesSet:
+		p, err := decode[protocol.Properties](params)
+		if err != nil {
+			return nil, err
+		}
+		return nil, h.m.SetProperties(p.ID, p.Values)
+	case protocol.MethodPlayersAction:
+		p, err := decode[protocol.PlayerAction](params)
+		if err != nil {
+			return nil, err
+		}
+		return nil, h.m.PlayerAction(p)
+	case protocol.MethodBackupRestore:
+		p, err := decode[protocol.BackupRef](params)
+		if err != nil {
+			return nil, err
+		}
+		return nil, h.m.RestoreBackup(p.ID, p.Name)
+	case protocol.MethodBackupDelete:
+		p, err := decode[protocol.BackupRef](params)
+		if err != nil {
+			return nil, err
+		}
+		return nil, h.m.DeleteBackup(p.ID, p.Name)
+	case protocol.MethodBackupRead:
+		p, err := decode[protocol.BackupReadParams](params)
+		if err != nil {
+			return nil, err
+		}
+		return h.m.ReadBackup(p)
 	}
-	if err := json.Unmarshal(params, &ref); err != nil {
+	ref, err := decode[protocol.ServerRef](params)
+	if err != nil {
 		return nil, err
 	}
 	// Les opérations longues sont asynchrones : le résultat arrive par les
@@ -158,6 +238,14 @@ func (h *handler) HandleRequest(ctx context.Context, method string, params json.
 	case protocol.MethodConsoleTail:
 		lines, err := h.m.Tail(ref.ID)
 		return protocol.ConsoleTailResult{Lines: lines}, err
+	case protocol.MethodPropertiesGet:
+		return h.m.Properties(ref.ID)
+	case protocol.MethodPlayersGet:
+		return h.m.Players(ref.ID)
+	case protocol.MethodBackupList:
+		return h.m.ListBackups(ref.ID)
+	case protocol.MethodBackupCreate:
+		return nil, h.m.CreateBackup(ref.ID, false)
 	}
 	return nil, errors.New("méthode inconnue: " + method)
 }

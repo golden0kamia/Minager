@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // Version du protocole, envoyée dans le hello de l'agent.
@@ -38,7 +39,27 @@ const (
 	MethodServerKill    = "server.kill"
 	MethodServerDelete  = "server.delete"
 	MethodServerCommand = "server.command"
+	MethodServerUpdate  = "server.update"
 	MethodConsoleTail   = "console.tail"
+
+	MethodFilesList   = "files.list"
+	MethodFilesRead   = "files.read"
+	MethodFilesWrite  = "files.write"
+	MethodFilesMkdir  = "files.mkdir"
+	MethodFilesDelete = "files.delete"
+	MethodFilesRename = "files.rename"
+
+	MethodPropertiesGet = "properties.get"
+	MethodPropertiesSet = "properties.set"
+
+	MethodPlayersGet    = "players.get"
+	MethodPlayersAction = "players.action"
+
+	MethodBackupList    = "backup.list"
+	MethodBackupCreate  = "backup.create"
+	MethodBackupRestore = "backup.restore"
+	MethodBackupDelete  = "backup.delete"
+	MethodBackupRead    = "backup.read"
 )
 
 // Événements agent → panel.
@@ -48,7 +69,12 @@ const (
 	EventServerStatus = "server.status"
 	EventServerStats  = "server.stats"
 	EventConsoleLine  = "console.line"
+	EventBackupStatus = "backup.status"
 )
+
+// ChunkSize : taille maximale d'un bloc de fichier par message (le WebSocket
+// limite les messages à 4 Mio, les données sont encodées en base64).
+const ChunkSize = 1 << 20
 
 // Types de serveur supportés.
 const (
@@ -86,6 +112,177 @@ type ServerSpec struct {
 	JavaImage  string   `json:"java_image,omitempty"` // vide = choisi selon la version MC
 	JVMFlags   []string `json:"jvm_flags,omitempty"`
 	AcceptEULA bool     `json:"accept_eula"`
+
+	AutoRestart         bool `json:"auto_restart"`
+	AutoRestartMax      int  `json:"auto_restart_max"`      // tentatives avant abandon
+	BackupKeep          int  `json:"backup_keep"`           // 0 = illimité
+	BackupIntervalHours int  `json:"backup_interval_hours"` // 0 = pas de sauvegarde planifiée
+}
+
+// ---------- Fichiers ----------
+
+// FilePath cible un chemin relatif au dossier du serveur.
+type FilePath struct {
+	ID   string `json:"id"`
+	Path string `json:"path"`
+}
+
+// FileEntry : une entrée de répertoire.
+type FileEntry struct {
+	Name    string    `json:"name"`
+	Dir     bool      `json:"dir"`
+	Size    int64     `json:"size"`
+	ModTime time.Time `json:"mod_time"`
+}
+
+// FileList : contenu d'un répertoire.
+type FileList struct {
+	Path    string      `json:"path"`
+	Entries []FileEntry `json:"entries"`
+}
+
+// FileReadParams lit un bloc de fichier.
+type FileReadParams struct {
+	ID     string `json:"id"`
+	Path   string `json:"path"`
+	Offset int64  `json:"offset"`
+	Limit  int    `json:"limit"` // borné à ChunkSize
+}
+
+// FileChunk : bloc lu ; Size = taille totale du fichier.
+type FileChunk struct {
+	Data []byte `json:"data"`
+	Size int64  `json:"size"`
+	EOF  bool   `json:"eof"`
+}
+
+// FileWriteParams écrit un fichier par blocs. Les blocs sont écrits dans un
+// fichier temporaire propre à Upload (Offset 0 le crée) ; Done le renomme en
+// Path (écriture atomique).
+type FileWriteParams struct {
+	ID     string `json:"id"`
+	Path   string `json:"path"`
+	Upload string `json:"upload"`
+	Offset int64  `json:"offset"`
+	Data   []byte `json:"data"`
+	Done   bool   `json:"done"`
+}
+
+// FileRenameParams renomme / déplace un fichier.
+type FileRenameParams struct {
+	ID   string `json:"id"`
+	From string `json:"from"`
+	To   string `json:"to"`
+}
+
+// ---------- server.properties ----------
+
+// Properties : valeurs de server.properties (clés dans l'ordre du fichier).
+type Properties struct {
+	ID     string            `json:"id"`
+	Keys   []string          `json:"keys,omitempty"`
+	Values map[string]string `json:"values"`
+}
+
+// ---------- Joueurs ----------
+
+// PlayerEntry : entrée de whitelist.json / ops.json.
+type PlayerEntry struct {
+	UUID  string `json:"uuid"`
+	Name  string `json:"name"`
+	Level int    `json:"level,omitempty"`
+}
+
+// BanEntry : entrée de banned-players.json / banned-ips.json.
+type BanEntry struct {
+	UUID    string `json:"uuid,omitempty"`
+	Name    string `json:"name,omitempty"`
+	IP      string `json:"ip,omitempty"`
+	Created string `json:"created,omitempty"`
+	Source  string `json:"source,omitempty"`
+	Expires string `json:"expires,omitempty"`
+	Reason  string `json:"reason,omitempty"`
+}
+
+// PlayerEvent : connexion ou déconnexion observée dans la console.
+type PlayerEvent struct {
+	Name string    `json:"name"`
+	Join bool      `json:"join"`
+	At   time.Time `json:"at"`
+}
+
+// PlayersInfo : état des joueurs d'un serveur.
+type PlayersInfo struct {
+	Running          bool          `json:"running"`
+	Online           []string      `json:"online"`
+	WhitelistEnabled bool          `json:"whitelist_enabled"`
+	Whitelist        []PlayerEntry `json:"whitelist"`
+	Ops              []PlayerEntry `json:"ops"`
+	Banned           []BanEntry    `json:"banned"`
+	BannedIPs        []BanEntry    `json:"banned_ips"`
+	History          []PlayerEvent `json:"history"`
+}
+
+// Actions sur les joueurs (envoyées comme commandes console).
+const (
+	PlayerWhitelistAdd    = "whitelist.add"
+	PlayerWhitelistRemove = "whitelist.remove"
+	PlayerWhitelistOn     = "whitelist.on"
+	PlayerWhitelistOff    = "whitelist.off"
+	PlayerOp              = "op"
+	PlayerDeop            = "deop"
+	PlayerKick            = "kick"
+	PlayerBan             = "ban"
+	PlayerPardon          = "pardon"
+	PlayerBanIP           = "ban-ip"
+	PlayerPardonIP        = "pardon-ip"
+)
+
+// PlayerAction : action de modération.
+type PlayerAction struct {
+	ID     string `json:"id"`
+	Action string `json:"action"`
+	Target string `json:"target"` // pseudo ou IP
+	Reason string `json:"reason,omitempty"`
+}
+
+// ---------- Sauvegardes ----------
+
+// BackupInfo : une archive de sauvegarde.
+type BackupInfo struct {
+	Name      string    `json:"name"`
+	Size      int64     `json:"size"`
+	CreatedAt time.Time `json:"created_at"`
+	Auto      bool      `json:"auto"`
+}
+
+// BackupList : sauvegardes d'un serveur et opération en cours.
+type BackupList struct {
+	Backups []BackupInfo `json:"backups"`
+	Running string       `json:"running,omitempty"` // "backup" | "restore" | ""
+}
+
+// BackupRef cible une sauvegarde.
+type BackupRef struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// BackupReadParams lit un bloc d'archive (téléchargement).
+type BackupReadParams struct {
+	ID     string `json:"id"`
+	Name   string `json:"name"`
+	Offset int64  `json:"offset"`
+	Limit  int    `json:"limit"`
+}
+
+// BackupStatus : début / fin d'une sauvegarde ou d'une restauration.
+type BackupStatus struct {
+	ID      string `json:"id"`
+	Op      string `json:"op"` // "backup" | "restore"
+	Running bool   `json:"running"`
+	Name    string `json:"name,omitempty"`
+	Error   string `json:"error,omitempty"`
 }
 
 // ServerRef cible un serveur existant.

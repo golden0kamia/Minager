@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"regexp"
 	goruntime "runtime"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -33,6 +34,7 @@ type Emitter interface {
 	Status(protocol.ServerStatus)
 	Stats(protocol.ServerStats)
 	Console(protocol.ConsoleLine)
+	Backup(protocol.BackupStatus)
 }
 
 type nopEmitter struct{}
@@ -40,11 +42,14 @@ type nopEmitter struct{}
 func (nopEmitter) Status(protocol.ServerStatus) {}
 func (nopEmitter) Stats(protocol.ServerStats)   {}
 func (nopEmitter) Console(protocol.ConsoleLine) {}
+func (nopEmitter) Backup(protocol.BackupStatus) {}
 
 var (
-	reDone  = regexp.MustCompile(`Done \([0-9.,]+s\)! For help`)
-	reJoin  = regexp.MustCompile(`\]: ([A-Za-z0-9_]{1,16}) joined the game$`)
-	reLeave = regexp.MustCompile(`\]: ([A-Za-z0-9_]{1,16}) left the game$`)
+	reDone = regexp.MustCompile(`Done \([0-9.,]+s\)! For help`)
+	// Les versions récentes préfixent les messages système (« System chat: »).
+	reJoin  = regexp.MustCompile(`\]: (?:System chat: )?([A-Za-z0-9_]{1,16}) joined the game$`)
+	reLeave = regexp.MustCompile(`\]: (?:System chat: )?([A-Za-z0-9_]{1,16}) left the game$`)
+	reSaved = regexp.MustCompile(`\]: (?:System chat: )?Saved the (?:game|world)$`)
 	validID = regexp.MustCompile(`^[a-zA-Z0-9-]{1,64}$`)
 )
 
@@ -65,12 +70,30 @@ type server struct {
 	maxPlayers   int
 	diskMB       float64
 	diskAt       time.Time
+	history      []protocol.PlayerEvent // connexions / déconnexions récentes
+	saveWait     chan struct{}          // fermé à la ligne « Saved the game »
+
+	startedAt  time.Time // dernier démarrage (remise à zéro des tentatives)
+	restarts   int       // redémarrages automatiques consécutifs
+	backupOp   string    // "backup" | "restore" | ""
+	lastBackup time.Time // plus récente sauvegarde connue
+	backupScan bool      // lastBackup initialisé depuis le disque
+}
+
+// specCopy renvoie une copie de la spec (modifiable par Update).
+func (s *server) specCopy() protocol.ServerSpec {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	sp := s.spec
+	sp.JVMFlags = append([]string(nil), s.spec.JVMFlags...)
+	return sp
 }
 
 // Manager pilote les serveurs.
 type Manager struct {
 	rt         runtime.Runtime
 	serversDir string
+	backupsDir string
 	stateFile  string
 	log        *slog.Logger
 
@@ -84,12 +107,16 @@ func New(rt runtime.Runtime, dataDir, serversDir string, log *slog.Logger) *Mana
 	return &Manager{
 		rt:         rt,
 		serversDir: serversDir,
+		backupsDir: filepath.Join(dataDir, "backups"),
 		stateFile:  filepath.Join(dataDir, "servers.json"),
 		log:        log,
 		servers:    make(map[string]*server),
 		emit:       nopEmitter{},
 	}
 }
+
+// SetBackupsDir change le dossier des sauvegardes (défaut <data-dir>/backups).
+func (m *Manager) SetBackupsDir(dir string) { m.backupsDir = dir }
 
 // SetEmitter branche (ou débranche avec nil) la sortie d'événements.
 func (m *Manager) SetEmitter(e Emitter) {
@@ -135,6 +162,7 @@ func (m *Manager) Load(ctx context.Context) error {
 		case st.Running:
 			s.status, s.wantRunning = protocol.StatusRunning, true
 			m.startFollow(s, runtime.FollowOpts{Tail: 200})
+			m.recoverSaveOff(s)
 		default:
 			s.status = protocol.StatusStopped
 		}
@@ -149,11 +177,16 @@ func (m *Manager) newServer(spec protocol.ServerSpec) *server {
 
 func (m *Manager) save() error {
 	m.mu.RLock()
-	specs := make([]protocol.ServerSpec, 0, len(m.servers))
+	list := make([]*server, 0, len(m.servers))
 	for _, s := range m.servers {
-		specs = append(specs, s.spec)
+		list = append(list, s)
 	}
 	m.mu.RUnlock()
+	specs := make([]protocol.ServerSpec, 0, len(list))
+	for _, s := range list {
+		specs = append(specs, s.specCopy())
+	}
+	sort.Slice(specs, func(i, j int) bool { return specs[i].ID < specs[j].ID })
 	b, err := json.MarshalIndent(specs, "", "  ")
 	if err != nil {
 		return err
@@ -207,8 +240,13 @@ func (m *Manager) consoleLine(s *server, line string) {
 	}
 	if mm := reJoin.FindStringSubmatch(line); mm != nil {
 		s.players[mm[1]] = true
+		s.addHistory(mm[1], true)
 	} else if mm := reLeave.FindStringSubmatch(line); mm != nil {
 		delete(s.players, mm[1])
+		s.addHistory(mm[1], false)
+	} else if s.saveWait != nil && reSaved.MatchString(line) {
+		close(s.saveWait)
+		s.saveWait = nil
 	}
 	starting := s.status == protocol.StatusStarting
 	s.mu.Unlock()
@@ -282,7 +320,7 @@ func (m *Manager) install(s *server) {
 		return
 	}
 	say("Préparation de l'environnement d'exécution (" + m.rt.Name() + ")…")
-	if err := m.rt.Prepare(ctx, s.spec, s.dir); err != nil {
+	if err := m.rt.Prepare(ctx, s.specCopy(), s.dir); err != nil {
 		fail(err)
 		return
 	}
@@ -319,6 +357,9 @@ func (m *Manager) Start(id string) error {
 	}
 	s.op.Lock()
 	defer s.op.Unlock()
+	s.mu.Lock()
+	s.restarts = 0
+	s.mu.Unlock()
 	return m.start(s)
 }
 
@@ -332,6 +373,12 @@ func (m *Manager) start(s *server) error {
 	case protocol.StatusInstalling:
 		return errors.New("installation en cours")
 	}
+	s.mu.Lock()
+	restoring := s.backupOp == "restore"
+	s.mu.Unlock()
+	if restoring {
+		return errors.New("restauration en cours")
+	}
 	if !fileExists(filepath.Join(s.dir, "server.jar")) {
 		return errors.New("server.jar absent : installation incomplète")
 	}
@@ -342,10 +389,11 @@ func (m *Manager) start(s *server) error {
 	s.players = map[string]bool{}
 	s.playersKnown = true
 	s.maxPlayers = readMaxPlayers(s.dir)
+	s.startedAt = time.Now()
 	s.mu.Unlock()
 	m.setStatus(s, protocol.StatusStarting, "")
 	since := time.Now().Add(-2 * time.Second)
-	if err := m.rt.Start(ctx, s.spec, s.dir); err != nil {
+	if err := m.rt.Start(ctx, s.specCopy(), s.dir); err != nil {
 		s.mu.Lock()
 		s.wantRunning = false
 		s.mu.Unlock()
@@ -460,6 +508,9 @@ func (m *Manager) Restart(id string) error {
 	if err := m.stop(s); err != nil {
 		return err
 	}
+	s.mu.Lock()
+	s.restarts = 0
+	s.mu.Unlock()
 	return m.start(s)
 }
 
@@ -568,6 +619,7 @@ func (m *Manager) Monitor(ctx context.Context) {
 		m.mu.RUnlock()
 		for _, s := range list {
 			m.check(ctx, s)
+			m.scheduleBackup(s)
 		}
 	}
 }
@@ -587,17 +639,18 @@ func (m *Manager) check(ctx context.Context, s *server) {
 		return
 	}
 	if !st.Running {
-		// arrêt non demandé = crash (le redémarrage auto viendra au jalon 5)
+		// arrêt non demandé = crash
 		if want {
 			s.mu.Lock()
 			s.wantRunning = false
 			s.mu.Unlock()
 			msg := "arrêt inattendu (code " + strconv.Itoa(st.ExitCode) + ")"
 			m.consoleLine(s, "[minager] "+msg)
-			m.setStatus(s, protocol.StatusCrashed, msg)
-		} else {
-			m.setStatus(s, protocol.StatusStopped, "")
+			m.stopFollow(s)
+			m.crashed(s, msg)
+			return
 		}
+		m.setStatus(s, protocol.StatusStopped, "")
 		m.stopFollow(s)
 		return
 	}

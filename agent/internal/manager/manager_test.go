@@ -58,6 +58,9 @@ func (f *fakeRT) SendLine(_ context.Context, id, _, line string) error {
 		close(f.lines[id])
 	} else if ch := f.lines[id]; ch != nil {
 		ch <- "[12:00:10 INFO]: " + line
+		if line == "save-all flush" {
+			ch <- "[12:00:11 INFO]: System chat: Saved the game" // format Paper 26
+		}
 	}
 	return nil
 }
@@ -108,6 +111,13 @@ type recorder struct {
 	statuses []string
 	console  []string
 	stats    int
+	backups  []protocol.BackupStatus
+}
+
+func (r *recorder) Backup(b protocol.BackupStatus) {
+	r.mu.Lock()
+	r.backups = append(r.backups, b)
+	r.mu.Unlock()
 }
 
 func (r *recorder) Status(s protocol.ServerStatus) {

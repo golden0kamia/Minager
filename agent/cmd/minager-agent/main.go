@@ -81,6 +81,7 @@ func main() {
 		fs := flag.NewFlagSet("run", flag.ExitOnError)
 		dataDir := fs.String("data-dir", env("MINAGER_DATA_DIR", defaultDataDir()), "répertoire de données (MINAGER_DATA_DIR)")
 		serversDir := fs.String("servers-dir", os.Getenv("MINAGER_SERVERS_DIR"), "répertoire des serveurs (MINAGER_SERVERS_DIR, défaut <data-dir>/servers)")
+		backupsDir := fs.String("backups-dir", os.Getenv("MINAGER_BACKUPS_DIR"), "répertoire des sauvegardes (MINAGER_BACKUPS_DIR, défaut <data-dir>/backups)")
 		rtName := fs.String("runtime", env("MINAGER_RUNTIME", "podman"), "podman | process (dev) (MINAGER_RUNTIME)")
 		socket := fs.String("podman-socket", env("MINAGER_PODMAN_SOCKET", defaultSocket()), "socket API Podman (MINAGER_PODMAN_SOCKET)")
 		bind := fs.String("bind-addr", env("MINAGER_BIND_ADDR", "127.0.0.1"), "adresse hôte où publier les ports MC, IP privée (MINAGER_BIND_ADDR)")
@@ -115,6 +116,13 @@ func main() {
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 		defer stop()
 		m := manager.New(rt, *dataDir, abs, log)
+		if *backupsDir != "" {
+			babs, err := filepath.Abs(*backupsDir)
+			if err != nil {
+				fatal(log, err)
+			}
+			m.SetBackupsDir(babs)
+		}
 		if err := m.Load(ctx); err != nil {
 			fatal(log, err)
 		}
