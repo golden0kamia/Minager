@@ -78,7 +78,11 @@ else
 	DATA_DIR=${XDG_DATA_HOME:-$HOME/.local/share}/minager-agent
 	SOCKET=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/podman/podman.sock
 	sysctl_() { systemctl --user "$@"; }
-	sysctl_ show-environment >/dev/null 2>&1 || die "systemd utilisateur indisponible (session sans systemd ? essayer « sudo machinectl shell $(id -un)@ »)"
+	sysctl_ show-environment >/dev/null 2>&1 || die "systemd utilisateur indisponible : ouvrir une session directe en $(id -un) (SSH ou console), pas via « su » ou « sudo -u »"
+	# Podman rootless : les images Java ont besoin d'une plage subuid/subgid.
+	if [ "$(podman info --format '{{len .Host.IDMappings.UIDMap}}' 2>/dev/null || true)" = 1 ]; then
+		die "aucune plage subuid/subgid pour $(id -un) : un administrateur doit lancer une fois « usermod --add-subuids 100000-165535 --add-subgids 100000-165535 $(id -un) », puis « podman system migrate » et relancer ce script"
+	fi
 fi
 
 NAME=minager-agent_linux_$ARCH
@@ -167,7 +171,7 @@ sysctl_ enable --now podman.socket
 if [ "$MODE" = user ]; then
 	if [ "$(loginctl show-user "$(id -un)" -p Linger --value 2>/dev/null)" != yes ]; then
 		loginctl enable-linger "$(id -un)" 2>/dev/null ||
-			warn "« loginctl enable-linger $(id -un) » a échoué : lancer « sudo loginctl enable-linger $(id -un) » pour que l'agent tourne sans session ouverte"
+			warn "« loginctl enable-linger » refusé : un administrateur doit lancer une fois « loginctl enable-linger $(id -un) », sinon l'agent s'arrête à la déconnexion et ne démarre pas au boot"
 	fi
 fi
 

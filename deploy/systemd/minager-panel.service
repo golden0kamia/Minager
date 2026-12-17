@@ -1,27 +1,24 @@
-# Panel sans conteneur (binaire de release, PostgreSQL déjà installé).
-#   install -m755 minager-panel /usr/local/bin/
-#   useradd --system --home /var/lib/minager --create-home minager
-#   install -Dm600 panel.env.example /etc/minager/panel.env   # à compléter
-#   install -m644 minager-panel.service /etc/systemd/system/
-#   systemctl enable --now minager-panel
+# Unité systemd utilisateur : panel sans conteneur et sans root
+# (binaire de release, PostgreSQL ≥ 15 déjà accessible).
+#   install -m755 minager-panel ~/.local/bin/
+#   install -Dm600 panel.env.example ~/.config/minager/panel.env   # à compléter
+#   install -Dm644 minager-panel.service ~/.config/systemd/user/minager-panel.service
+#   loginctl enable-linger "$USER"   # démarrage au boot, sans session ouverte
+#   systemctl --user enable --now minager-panel
+# Sans root, les ports doivent être ≥ 1024 (défauts : 8080 et 8443).
 [Unit]
 Description=Minager — panel
 Wants=network-online.target
-After=network-online.target postgresql.service
+After=network-online.target
 
 [Service]
 Type=simple
-User=minager
-EnvironmentFile=/etc/minager/panel.env
-Environment=MINAGER_DATA_DIR=/var/lib/minager
-ExecStart=/usr/local/bin/minager-panel
+EnvironmentFile=%h/.config/minager/panel.env
+Environment=MINAGER_DATA_DIR=%h/.local/share/minager
+ExecStart=%h/.local/bin/minager-panel
 Restart=always
 RestartSec=5
 NoNewPrivileges=true
-ProtectSystem=strict
-ProtectHome=true
-ReadWritePaths=/var/lib/minager
-PrivateTmp=true
 
 [Install]
-WantedBy=multi-user.target
+WantedBy=default.target

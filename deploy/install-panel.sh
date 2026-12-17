@@ -2,14 +2,15 @@
 # Installe ou met à jour le panel Minager (PostgreSQL/TimescaleDB + panel) avec
 # Podman Quadlet. Requiert Podman ≥ 4.4 et systemd.
 #
-#   sudo sh install-panel.sh --agent-url https://panel.lan:8443
+#   sh install-panel.sh --agent-url https://panel.lan:8443
 #
 # Lancé depuis le dossier des fichiers de la release, le script charge l'image
 # depuis minager-panel-image_linux_<arch>.tar.gz (aucun accès à un registre
 # requis) ; sinon il la tire de ghcr.io (« podman login ghcr.io » si privé).
 #
-# En root : unités système (/etc/containers/systemd). Sans root : unités
-# utilisateur (~/.config/containers/systemd), pratique pour essayer.
+# Sans root (recommandé) : Podman rootless + unités Quadlet utilisateur
+# (~/.config/containers/systemd, configuration dans ~/.config/minager).
+# En root : unités système (/etc/containers/systemd, /etc/minager).
 # Relancer le script met à jour l'image (mots de passe et CA conservés).
 #
 # Options :
@@ -63,6 +64,17 @@ else
 	CONF=${XDG_CONFIG_HOME:-$HOME/.config}/minager
 	WANTED=default.target
 	sysctl_() { systemctl --user "$@"; }
+	sysctl_ show-environment >/dev/null 2>&1 || die "systemd utilisateur indisponible : ouvrir une session directe en $(id -un) (SSH ou console), pas via « su » ou « sudo -u »"
+	# Podman rootless : les images (PostgreSQL…) ont besoin d'une plage subuid/subgid.
+	if [ "$(podman info --format '{{len .Host.IDMappings.UIDMap}}' 2>/dev/null || true)" = 1 ]; then
+		die "aucune plage subuid/subgid pour $(id -un) : un administrateur doit lancer une fois « usermod --add-subuids 100000-165535 --add-subgids 100000-165535 $(id -un) », puis « podman system migrate » et relancer ce script"
+	fi
+	# Ports < ip_unprivileged_port_start réservés à root.
+	UNPRIV=$(cat /proc/sys/net/ipv4/ip_unprivileged_port_start 2>/dev/null || echo 1024)
+	for p in "$HTTP_PORT" "$AGENT_PORT"; do
+		case "$p" in '' | *[!0-9]*) die "port invalide : $p" ;; esac
+		[ "$p" -ge "$UNPRIV" ] || die "port $p réservé à root sans privilège : choisir un port ≥ $UNPRIV"
+	done
 fi
 
 # ---------- image ----------
@@ -185,7 +197,8 @@ WantedBy=$WANTED
 EOF
 
 if [ "$MODE" = user ] && [ "$(loginctl show-user "$(id -un)" -p Linger --value 2>/dev/null)" != yes ]; then
-	loginctl enable-linger "$(id -un)" 2>/dev/null || warn "lancer « sudo loginctl enable-linger $(id -un) » pour un démarrage sans session"
+	loginctl enable-linger "$(id -un)" 2>/dev/null ||
+		warn "« loginctl enable-linger » refusé : un administrateur doit lancer une fois « loginctl enable-linger $(id -un) », sinon le panel s'arrête à la déconnexion et ne démarre pas au boot"
 fi
 
 say "téléchargement des images et démarrage (peut prendre quelques minutes)"

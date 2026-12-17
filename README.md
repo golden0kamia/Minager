@@ -38,11 +38,11 @@ Onglet principal **Velocity** (proxy, un par panel) :
 Télécharger les fichiers de la [dernière release](https://github.com/golden0kamia/Minager/releases/latest) (`gh release download -R golden0kamia/Minager`), puis, depuis ce dossier :
 
 ```bash
-sudo sh install-panel.sh --agent-url https://panel.mon-reseau.lan:8443   # machine centrale
+sh install-panel.sh --agent-url https://panel.mon-reseau.lan:8443        # machine centrale
 sh install-agent.sh --token 'mgr1.…'                                     # chaque machine (commande affichée dans le panel)
 ```
 
-Prérequis : Linux, systemd, Podman ≥ 4.4. Détails, mise à jour et désinstallation : [docs/INSTALL.md](docs/INSTALL.md).
+Sans root : tout tourne sous un compte utilisateur (Podman rootless, systemd utilisateur). Prérequis : Linux, systemd, Podman ≥ 4.4. Détails, mise à jour et désinstallation : [docs/INSTALL.md](docs/INSTALL.md).
 
 ## Structure
 

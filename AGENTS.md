@@ -25,6 +25,7 @@ Data store: PostgreSQL + TimescaleDB. Metrics go into hypertables (`server_metri
 
 ## Architectural rules (from the spec)
 
+- **No root required.** Panel and agent install and run under a regular user account: rootless Podman, systemd user units, files under `~` (XDG dirs). Root mode stays supported but optional. Never add a step that needs root beyond the one-time system prerequisites (Podman, subuid/subgid, linger), and keep every port ≥ 1024.
 - **Only Velocity (25565) is exposed to the Internet.** Backend MC servers listen only on the private network, with `online-mode=false` plus Velocity modern forwarding using a secret.
 - **Panel ↔ agent: HTTPS + WebSocket over mTLS.** The panel generates an internal CA and issues one cert per agent at enrollment, using a single-use token.
 - **Companion ↔ agent:** local socket only (localhost, or a Unix socket mounted into the container), plus a token per server.

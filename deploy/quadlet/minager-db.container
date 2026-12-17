@@ -7,7 +7,7 @@ ContainerName=minager-db
 Network=minager.network
 Volume=minager-db.volume:/var/lib/postgresql/data
 # POSTGRES_USER / POSTGRES_PASSWORD / POSTGRES_DB (voir db.env.example)
-EnvironmentFile=/etc/minager/db.env
+EnvironmentFile=%h/.config/minager/db.env
 HealthCmd=pg_isready -U minager
 HealthInterval=10s
 

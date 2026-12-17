@@ -13,7 +13,7 @@ PublishPort=127.0.0.1:8080:8080
 PublishPort=8443:8443
 # :U = chown vers l'utilisateur de l'image (nonroot) ; contient la CA interne.
 Volume=minager-panel.volume:/var/lib/minager:U
-EnvironmentFile=/etc/minager/panel.env
+EnvironmentFile=%h/.config/minager/panel.env
 
 [Service]
 Restart=always
